@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Country-level revenue intelligence across Crypto, ZEN, PayProcc, and BridgerPay.">
+  <title>Global Revenue Intelligence</title>
+  <style>
+    :root {
+      --navy: #0a1d34;
+      --navy-2: #102a48;
+      --ink: #132238;
+      --muted: #637084;
+      --line: #dce3ec;
+      --canvas: #f5f7fb;
+      --card: #ffffff;
+      --blue: #2e72e8;
+      --teal: #0f9e8d;
+      --gold: #e2a937;
+      --violet: #7765d6;
+      --rose: #d85b73;
+      --focus: #1f6feb;
+      --shadow: 0 10px 30px rgba(18, 39, 67, .08);
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--canvas); }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--canvas);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.45;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid rgba(31, 111, 235, .28);
+      outline-offset: 2px;
+    }
+    .shell { max-width: 1600px; margin: 0 auto; padding: 0 28px 48px; }
+    .topbar {
+      background: linear-gradient(115deg, #09182b 0%, #102f52 62%, #154262 100%);
+      color: white;
+      margin: 0 -28px;
+      padding: 32px max(28px, calc((100vw - 1600px) / 2 + 28px));
+      box-shadow: 0 5px 20px rgba(6, 21, 38, .18);
+    }
+    .eyebrow {
+      color: #9ec4f8;
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 7px; font-size: clamp(1.7rem, 3vw, 2.45rem); letter-spacing: -.035em; }
+    h2 { margin-bottom: 4px; font-size: 1.13rem; letter-spacing: -.015em; }
+    h3 { margin-bottom: 6px; font-size: .9rem; }
+    .subtitle { max-width: 780px; margin: 0; color: #d5e4f8; font-size: 1rem; }
+    .top-meta { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 18px; color: #bed5ee; font-size: .85rem; }
+    .top-meta strong { color: white; font-weight: 700; }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(165px, .8fr) minmax(165px, .8fr) minmax(250px, 1.35fr) minmax(170px, .8fr) auto auto;
+      gap: 12px;
+      align-items: end;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      margin-top: 22px;
+      box-shadow: var(--shadow);
+    }
+    .field { min-width: 0; }
+    .field label, .source-label { display: block; color: #42526a; font-size: .78rem; font-weight: 760; margin-bottom: 6px; }
+    input[type="date"], input[type="search"], select {
+      width: 100%; height: 39px; border: 1px solid #c8d3e0; border-radius: 8px; padding: 0 10px; background: white; color: var(--ink);
+    }
+    .source-filter { align-self: stretch; }
+    .source-toggles { display: flex; flex-wrap: wrap; gap: 7px; min-height: 39px; align-content: center; }
+    .source-toggles label {
+      display: inline-flex; align-items: center; gap: 5px; border: 1px solid #d4dce7; background: #fafbfc; color: #344359;
+      border-radius: 999px; padding: 5px 9px; font-size: .78rem; font-weight: 650; white-space: nowrap;
+    }
+    .source-toggles input { accent-color: var(--blue); margin: 0; }
+    .button { height: 39px; border-radius: 8px; padding: 0 14px; font-weight: 740; font-size: .86rem; border: 1px solid transparent; white-space: nowrap; }
+    .button-primary { background: var(--blue); color: white; border-color: var(--blue); }
+    .button-primary:hover { background: #1c61d6; }
+    .button-secondary { background: #fff; color: #33465f; border-color: #cbd6e2; }
+    .button-secondary:hover { background: #f3f6fa; }
+
+    .scope-line { margin: 14px 2px 0; color: var(--muted); font-size: .83rem; }
+    .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+    .kpi {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 15px 16px; min-height: 104px; box-shadow: 0 4px 12px rgba(24, 46, 74, .035);
+    }
+    .kpi-label { color: #5d6b80; font-size: .76rem; font-weight: 760; text-transform: uppercase; letter-spacing: .055em; }
+    .kpi-value { margin-top: 6px; color: #102a48; font-size: clamp(1.24rem, 2.2vw, 1.72rem); font-weight: 790; letter-spacing: -.03em; }
+    .kpi-note { color: #68778d; font-size: .78rem; margin-top: 4px; }
+
+    .section { margin-top: 20px; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 18px; min-width: 0; }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .card-head p { margin: 2px 0 0; color: var(--muted); font-size: .82rem; }
+    .small-note { color: var(--muted); font-size: .77rem; }
+    .source-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .source-card { border: 1px solid #e0e6ef; border-radius: 10px; padding: 12px; border-left-width: 4px; }
+    .source-card-label { font-size: .82rem; font-weight: 740; color: #3b4960; }
+    .source-card-value { margin: 5px 0 2px; font-size: 1.12rem; font-weight: 790; letter-spacing: -.025em; }
+    .source-card-note { color: var(--muted); font-size: .75rem; }
+
+    .chart-wrap { width: 100%; overflow-x: auto; }
+    .chart-wrap svg { display: block; min-width: 590px; width: 100%; }
+    .chart-axis { fill: #728096; font-size: 11px; }
+    .chart-total { fill: #37475e; font-size: 11px; font-weight: 700; }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; color: #59687d; font-size: .78rem; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+    .country-bars { display: grid; gap: 9px; }
+    .country-bar { width: 100%; display: grid; grid-template-columns: minmax(135px, 1fr) minmax(120px, 2.3fr) 112px; gap: 10px; align-items: center; border: 0; padding: 3px 0; background: transparent; text-align: left; color: inherit; }
+    .country-bar:hover .bar-track { filter: brightness(.96); }
+    .country-bar-name { font-size: .84rem; font-weight: 680; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .country-bar-value { text-align: right; font-size: .8rem; font-variant-numeric: tabular-nums; font-weight: 730; color: #38485e; }
+    .bar-track { display: flex; height: 15px; border-radius: 4px; overflow: hidden; background: #edf1f5; }
+    .bar-segment { min-width: 0; height: 100%; }
+
+    .analysis-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+    .analysis-list li { position: relative; padding: 0 0 0 16px; font-size: .91rem; color: #35445a; }
+    .analysis-list li::before { position: absolute; top: .54em; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); content: ""; }
+    .quality-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    .quality-table th, .quality-table td { padding: 8px 0; border-bottom: 1px solid #e8edf3; text-align: right; }
+    .quality-table th:first-child, .quality-table td:first-child { text-align: left; }
+    .quality-table th { color: #637084; font-weight: 700; font-size: .73rem; letter-spacing: .04em; text-transform: uppercase; }
+    .quality-foot { margin: 12px 0 0; color: #66758b; font-size: .78rem; }
+
+    .table-card { padding-bottom: 12px; }
+    .table-scroll { overflow: auto; border: 1px solid #e2e8ef; border-radius: 10px; }
+    table { width: 100%; min-width: 1070px; border-collapse: collapse; font-size: .84rem; }
+    th { background: #f2f6fa; color: #526176; text-align: right; padding: 11px 10px; font-size: .72rem; font-weight: 770; letter-spacing: .025em; text-transform: uppercase; white-space: nowrap; border-bottom: 1px solid #dfe6ee; }
+    th:first-child, th:nth-child(2) { text-align: left; }
+    td { padding: 10px; border-bottom: 1px solid #edf1f5; text-align: right; font-variant-numeric: tabular-nums; color: #293a51; }
+    td:first-child, td:nth-child(2) { text-align: left; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: #f5f9ff; }
+    tbody tr.selected { background: #eaf3ff; box-shadow: inset 3px 0 0 var(--blue); }
+    .rank { color: #728096; font-weight: 700; }
+    .country-name { font-weight: 710; }
+    .muted-cell { color: #8a96a8; }
+    .show-more { margin-top: 12px; display: flex; justify-content: center; }
+    .empty { padding: 38px 18px; text-align: center; color: var(--muted); }
+
+    .spotlight-grid { display: grid; grid-template-columns: .83fr 1.17fr; gap: 14px; }
+    .spotlight-name { color: #102a48; font-size: 1.45rem; font-weight: 790; letter-spacing: -.025em; margin-bottom: 2px; }
+    .spotlight-kpi { font-size: 1.56rem; font-weight: 790; letter-spacing: -.03em; margin: 12px 0 1px; }
+    .breakdown { display: grid; gap: 10px; }
+    .breakdown-row { display: grid; grid-template-columns: minmax(100px, 1fr) 1.4fr 110px; gap: 10px; align-items: center; font-size: .83rem; }
+    .breakdown-name { font-weight: 690; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .breakdown-value { text-align: right; font-variant-numeric: tabular-nums; font-weight: 730; }
+    .mini-track { height: 10px; background: #eef2f6; border-radius: 99px; overflow: hidden; }
+    .mini-fill { height: 100%; border-radius: 99px; }
+    .method-table { width: 100%; min-width: 630px; }
+    .method-table th:nth-child(1), .method-table th:nth-child(2), .method-table th:nth-child(3), .method-table td:nth-child(1), .method-table td:nth-child(2), .method-table td:nth-child(3) { text-align: left; }
+
+    .logic { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .logic ul { margin: 0; padding-left: 18px; color: #4c5b70; font-size: .83rem; }
+    .logic li + li { margin-top: 7px; }
+    .definition { margin: 0; color: #4c5b70; font-size: .84rem; }
+    .definition strong { color: #223650; }
+    .footer { margin: 20px 0 0; color: #6e7c90; font-size: .76rem; text-align: center; }
+
+    @media (max-width: 1200px) {
+      .toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .source-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 850px) {
+      .shell { padding: 0 14px 32px; }
+      .topbar { margin: 0 -14px; padding: 26px 14px; }
+      .toolbar, .kpis, .grid-2, .spotlight-grid, .logic { grid-template-columns: 1fr; }
+      .toolbar { align-items: stretch; }
+      .button { width: 100%; }
+      .country-bar { grid-template-columns: 115px 1fr 92px; gap: 7px; }
+      .source-cards { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 500px) {
+      .source-cards { grid-template-columns: 1fr; }
+      .kpis { grid-template-columns: 1fr 1fr; }
+      .kpi:last-child { grid-column: 1 / -1; }
+      .country-bar { grid-template-columns: 96px 1fr 76px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="eyebrow">Revenue reporting</div>
+      <h1>Global Revenue Intelligence</h1>
+      <p class="subtitle">A single country-level view of Crypto, ZEN, PayProcc, and BridgerPay revenue. Country codes from provider reports are standardized to full country names.</p>
+      <div class="top-meta"><span>Period: <strong id="header-period">—</strong></span><span>Currency: <strong>USD</strong></span><span>Source rows reconciled: <strong id="header-source-rows">—</strong></span></div>
+    </header>
+
+    <section class="toolbar" aria-label="Dashboard filters">
+      <div class="field"><label for="start-date">Start date</label><input id="start-date" type="date"></div>
+      <div class="field"><label for="end-date">End date</label><input id="end-date" type="date"></div>
+      <div class="field source-filter"><span class="source-label">Revenue sources</span><div id="source-toggles" class="source-toggles"></div></div>
+      <div class="field"><label for="country-search">Find a country</label><input id="country-search" type="search" placeholder="Search country"></div>
+      <button id="reset-filters" class="button button-secondary" type="button">Reset filters</button>
+      <button id="download-excel" class="button button-primary" type="button">Download filtered Excel</button>
+    </section>
+    <p id="scope-line" class="scope-line">Loading data…</p>
+
+    <section id="kpis" class="kpis" aria-label="Key performance indicators"></section>
+
+    <section class="section grid-2">
+      <article class="card">
+        <div class="card-head"><div><h2>Revenue by source</h2><p>Net customer revenue after refunds, before PSP fees.</p></div></div>
+        <div id="source-cards" class="source-cards"></div>
+      </article>
+      <article class="card">
+        <div class="card-head"><div><h2>Current-period analysis</h2><p>Calculated from the selected filter scope.</p></div></div>
+        <ul id="analysis-list" class="analysis-list"></ul>
+      </article>
+    </section>
+
+    <section class="section grid-2">
+      <article class="card">
+        <div class="card-head"><div><h2>Daily revenue trend</h2><p>Stacked by revenue source.</p></div><span class="small-note">USD</span></div>
+        <div id="daily-chart" class="chart-wrap"></div>
+        <div id="source-legend" class="legend"></div>
+      </article>
+      <article class="card">
+        <div class="card-head"><div><h2>Leading countries</h2><p>Top 10 countries, with their source mix.</p></div><span class="small-note">Click a row for detail</span></div>
+        <div id="country-bars" class="country-bars"></div>
+      </article>
+    </section>
+
+    <section class="section card table-card">
+      <div class="card-head">
+        <div><h2>Country revenue ranking</h2><p>Revenue is ranked from highest to lowest across every selected source.</p></div>
+        <select id="country-limit" aria-label="Country table display limit"><option value="25">Top 25</option><option value="50">Top 50</option><option value="9999">All countries</option></select>
+      </div>
+      <div class="table-scroll"><table aria-label="Country revenue ranking"><thead><tr><th>Rank</th><th>Country</th><th>Total revenue</th><th>Share</th><th>Payment events</th><th>Crypto</th><th>ZEN</th><th>PayProcc</th><th>BridgerPay</th></tr></thead><tbody id="country-table-body"></tbody></table></div>
+      <div id="country-empty" class="empty" hidden>No results match the selected filters.</div>
+    </section>
+
+    <section class="section grid-2">
+      <article class="card">
+        <div class="card-head"><div><h2>Country spotlight</h2><p>Click a country in the ranking or chart to update this view.</p></div></div>
+        <div id="country-spotlight"></div>
+      </article>
+      <article class="card">
+        <div class="card-head"><div><h2>Payment channel and PSP revenue</h2><p>Channel detail is retained by source. BridgerPay includes the PSP field.</p></div></div>
+        <div class="table-scroll"><table class="method-table" aria-label="Payment channel and PSP performance"><thead><tr><th>Source</th><th>Channel</th><th>PSP or payment method</th><th>Revenue</th><th>Events</th></tr></thead><tbody id="method-table-body"></tbody></table></div>
+      </article>
+    </section>
+
+    <section class="section grid-2">
+      <article class="card">
+        <div class="card-head"><div><h2>Data-quality reconciliation</h2><p>Provider records are checked before the data is summarized.</p></div></div>
+        <table class="quality-table"><thead><tr><th>Source</th><th>Rows loaded</th><th>Duplicate provider IDs</th></tr></thead><tbody id="quality-table-body"></tbody></table>
+        <p id="quality-foot" class="quality-foot"></p>
+      </article>
+      <article class="card">
+        <div class="card-head"><div><h2>Revenue definition and treatment</h2><p>The dashboard reports collections consistently across providers.</p></div></div>
+        <div class="logic"><p class="definition"><strong>Revenue basis</strong><br><span id="revenue-definition"></span></p><p class="definition"><strong>Date basis</strong><br><span id="date-definition"></span></p></div>
+      </article>
+    </section>
+
+    <section class="section card">
+      <div class="card-head"><div><h2>Calculation logic</h2><p>These rules are also included in the Excel download.</p></div></div>
+      <div class="logic"><ul id="logic-left"></ul><ul id="logic-right"></ul></div>
+    </section>
+    <p class="footer">The published data contains aggregated reporting fields only. Customer and payment-card data are not included.</p>
+  </main>
+
+  <script src="data.js"></script>
+  <script>
+    (() => {
+      "use strict";
+      const DATA = window.REVENUE_DATA;
+      if (!DATA || !Array.isArray(DATA.records)) {
+        document.body.innerHTML = '<main class="shell"><p class="empty">The dashboard data could not be loaded.</p></main>';
+        return;
+      }
+
+      const COLORS = { Crypto: "#0f9e8d", ZEN: "#7765d6", PayProcc: "#e2a937", BridgerPay: "#2e72e8" };
+      const SOURCES = ["Crypto", "ZEN", "PayProcc", "BridgerPay"];
+      const state = {
+        start: DATA.meta.periodStart,
+        end: DATA.meta.periodEnd,
+        sources: new Set(SOURCES),
+        search: "",
+        selectedCountry: null,
+        limit: 25,
+      };
+      const moneyFormatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const shortMoneyFormatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
+      const numberFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+      const dateFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+      const escapeHtml = value => String(value ?? "").replace(/[&<>"]+/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
+      const money = value => moneyFormatter.format(Number(value || 0));
+      const shortMoney = value => shortMoneyFormatter.format(Number(value || 0));
+      const count = value => numberFormatter.format(Number(value || 0));
+      const pct = value => `${Number(value || 0).toFixed(2)}%`;
+      const humanDate = date => dateFormatter.format(new Date(`${date}T00:00:00Z`));
+      const labelDateRange = (start, end) => start === end ? humanDate(start) : `${humanDate(start)} to ${humanDate(end)}`;
+
+      function filterRecords() {
+        const search = state.search.trim().toLocaleLowerCase();
+        return DATA.records.filter(record => {
+          if (record.date < state.start || record.date > state.end || !state.sources.has(record.source)) return false;
+          return !search || record.country.toLocaleLowerCase().includes(search);
+        });
+      }
+
+      function sourceSummary(records) {
+        const output = new Map(SOURCES.map(source => [source, { source, revenue: 0, events: 0 }]));
+        for (const row of records) {
+          const item = output.get(row.source) || { source: row.source, revenue: 0, events: 0 };
+          item.revenue += row.revenue;
+          item.events += row.events;
+          output.set(row.source, item);
+        }
+        const total = [...output.values()].reduce((sum, item) => sum + item.revenue, 0);
+        return [...output.values()].map(item => ({ ...item, revenue: round(item.revenue), share: total ? item.revenue / total * 100 : 0 }));
+      }
+
+      function countrySummary(records) {
+        const rows = new Map();
+        for (const item of records) {
+          if (!rows.has(item.country)) rows.set(item.country, { country: item.country, countryCode: item.countryCode, revenue: 0, events: 0, sources: Object.fromEntries(SOURCES.map(source => [source, 0])) });
+          const row = rows.get(item.country);
+          row.revenue += item.revenue;
+          row.events += item.events;
+          row.sources[item.source] = (row.sources[item.source] || 0) + item.revenue;
+        }
+        const total = [...rows.values()].reduce((sum, item) => sum + item.revenue, 0);
+        return [...rows.values()].map(row => ({ ...row, revenue: round(row.revenue), share: total ? row.revenue / total * 100 : 0 })).sort((a, b) => b.revenue - a.revenue || a.country.localeCompare(b.country));
+      }
+
+      function channelSummary(records, onlyCountry = null) {
+        const rows = new Map();
+        for (const item of records) {
+          if (onlyCountry && item.country !== onlyCountry) continue;
+          const key = [item.source, item.channel, item.detail].join("\u0001");
+          if (!rows.has(key)) rows.set(key, { source: item.source, channel: item.channel, detail: item.detail, revenue: 0, events: 0 });
+          const row = rows.get(key);
+          row.revenue += item.revenue;
+          row.events += item.events;
+        }
+        return [...rows.values()].map(row => ({ ...row, revenue: round(row.revenue) })).sort((a, b) => b.revenue - a.revenue || a.source.localeCompare(b.source));
+      }
+
+      function dailySummary(records) {
+        const rows = new Map();
+        for (const item of records) {
+          if (!rows.has(item.date)) rows.set(item.date, { date: item.date, total: 0, sources: Object.fromEntries(SOURCES.map(source => [source, 0])) });
+          const row = rows.get(item.date);
+          row.total += item.revenue;
+          row.sources[item.source] = (row.sources[item.source] || 0) + item.revenue;
+        }
+        return [...rows.values()].map(row => ({ ...row, total: round(row.total) })).sort((a, b) => a.date.localeCompare(b.date));
+      }
+
+      function round(value) { return Math.round((value + Number.EPSILON) * 100) / 100; }
+
+      function renderHeader() {
+        document.getElementById("header-period").textContent = labelDateRange(DATA.meta.periodStart, DATA.meta.periodEnd);
+        document.getElementById("header-source-rows").textContent = count(DATA.meta.metrics.sourceRows);
+        document.getElementById("revenue-definition").textContent = DATA.meta.revenueDefinition;
+        document.getElementById("date-definition").textContent = DATA.meta.dateDefinition;
+        const logic = DATA.meta.logic || [];
+        document.getElementById("logic-left").innerHTML = logic.slice(0, Math.ceil(logic.length / 2)).map(text => `<li>${escapeHtml(text)}</li>`).join("");
+        document.getElementById("logic-right").innerHTML = logic.slice(Math.ceil(logic.length / 2)).map(text => `<li>${escapeHtml(text)}</li>`).join("");
+      }
+
+      function renderSourceToggles() {
+        document.getElementById("source-toggles").innerHTML = SOURCES.map(source => `<label><input type="checkbox" value="${source}" checked> ${source}</label>`).join("");
+        document.querySelectorAll('#source-toggles input').forEach(input => input.addEventListener("change", () => {
+          if (input.checked) state.sources.add(input.value); else state.sources.delete(input.value);
+          render();
+        }));
+      }
+
+      function renderKpis(records, countries, sources) {
+        const revenue = records.reduce((sum, item) => sum + item.revenue, 0);
+        const events = records.reduce((sum, item) => sum + item.events, 0);
+        const leader = sources.slice().sort((a, b) => b.revenue - a.revenue)[0] || { source: "—", revenue: 0, share: 0 };
+        const refunds = records.filter(item => item.isRefund).reduce((sum, item) => sum + Math.abs(item.revenue), 0);
+        const refundEvents = records.filter(item => item.isRefund).reduce((sum, item) => sum + item.events, 0);
+        const cards = [
+          ["Total revenue", money(revenue), "After refunds; before PSP fees"],
+          ["Payment events", count(events), "Source-reported payment count"],
+          ["Countries", count(countries.length), "Full country names standardized"],
+          ["Largest source", leader.source, `${money(leader.revenue)} | ${pct(leader.share)}`],
+          ["Customer refunds", money(refunds), `${count(refundEvents)} refund event${refundEvents === 1 ? "" : "s"}`],
+        ];
+        document.getElementById("kpis").innerHTML = cards.map(([label, value, note]) => `<article class="kpi"><div class="kpi-label">${escapeHtml(label)}</div><div class="kpi-value">${escapeHtml(value)}</div><div class="kpi-note">${escapeHtml(note)}</div></article>`).join("");
+      }
+
+      function renderSourceCards(sources) {
+        document.getElementById("source-cards").innerHTML = sources.map(item => {
+          const color = COLORS[item.source] || "#60708a";
+          return `<article class="source-card" style="border-left-color:${color}"><div class="source-card-label">${escapeHtml(item.source)}</div><div class="source-card-value">${money(item.revenue)}</div><div class="source-card-note">${pct(item.share)} of selected revenue | ${count(item.events)} events</div></article>`;
+        }).join("");
+      }
+
+      function renderAnalysis(records, countries, sources) {
+        const total = records.reduce((sum, item) => sum + item.revenue, 0);
+        const topCountry = countries[0];
+        const top5Revenue = countries.slice(0, 5).reduce((sum, row) => sum + row.revenue, 0);
+        const sourceLeader = sources.slice().sort((a, b) => b.revenue - a.revenue)[0];
+        const insights = [];
+        if (topCountry) {
+          const topSource = Object.entries(topCountry.sources).sort((a, b) => b[1] - a[1])[0];
+          insights.push(`${topCountry.country} leads the selected scope with ${money(topCountry.revenue)} (${pct(topCountry.share)} of revenue). ${topSource[0]} is its largest contributing source.`);
+        }
+        if (countries.length >= 5) insights.push(`The top five countries account for ${pct(top5Revenue / total * 100)} of selected revenue, showing the current level of country concentration.`);
+        if (sourceLeader && sourceLeader.revenue) insights.push(`${sourceLeader.source} is the largest revenue source at ${money(sourceLeader.revenue)} (${pct(sourceLeader.share)} of selected revenue).`);
+        const localPayprocc = records.filter(item => item.source === "PayProcc" && item.conversionMethod === "Applied Amount (USD)");
+        const localUsd = localPayprocc.reduce((sum, item) => sum + item.revenue, 0);
+        const localEvents = localPayprocc.reduce((sum, item) => sum + item.events, 0);
+        if (localEvents) insights.push(`PayProcc local-currency sales contribute ${money(localUsd)} across ${count(localEvents)} events, converted using the provider’s Applied Amount in USD.`);
+        const refundRevenue = records.filter(item => item.isRefund).reduce((sum, item) => sum + Math.abs(item.revenue), 0);
+        const refundEvents = records.filter(item => item.isRefund).reduce((sum, item) => sum + item.events, 0);
+        if (refundEvents) insights.push(`ZEN refunds reduce selected revenue by ${money(refundRevenue)} across ${count(refundEvents)} events.`);
+        document.getElementById("analysis-list").innerHTML = insights.length ? insights.map(text => `<li>${escapeHtml(text)}</li>`).join("") : "<li>No data matches the selected filter scope.</li>";
+      }
+
+      function legendHtml() {
+        return SOURCES.map(source => `<span><i style="background:${COLORS[source]}"></i>${source}</span>`).join("");
+      }
+
+      function renderDailyChart(rows) {
+        document.getElementById("source-legend").innerHTML = legendHtml();
+        if (!rows.length) { document.getElementById("daily-chart").innerHTML = '<div class="empty">No daily revenue is available for this filter.</div>'; return; }
+        const width = 760, height = 245, top = 16, right = 16, bottom = 36, left = 60;
+        const plotHeight = height - top - bottom, plotWidth = width - left - right;
+        const maxValue = Math.max(...rows.map(row => row.total), 1);
+        const barWidth = Math.min(68, Math.max(24, plotWidth / rows.length * .58));
+        const step = plotWidth / rows.length;
+        const grid = [0, .25, .5, .75, 1].map(ratio => {
+          const y = top + plotHeight - plotHeight * ratio;
+          return `<line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}" stroke="#e5ebf2" stroke-width="1"/><text x="${left - 8}" y="${y + 4}" text-anchor="end" class="chart-axis">${escapeHtml(shortMoney(maxValue * ratio))}</text>`;
+        }).join("");
+        const bars = rows.map((row, index) => {
+          const x = left + step * index + (step - barWidth) / 2;
+          let running = 0;
+          const segments = SOURCES.map(source => {
+            const value = row.sources[source] || 0;
+            const barHeight = Math.max(0, value / maxValue * plotHeight);
+            const y = top + plotHeight - (running + barHeight);
+            running += barHeight;
+            return value > 0 ? `<rect x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" rx="1" fill="${COLORS[source]}"><title>${escapeHtml(`${source}: ${money(value)}`)}</title></rect>` : "";
+          }).join("");
+          return `${segments}<text x="${x + barWidth / 2}" y="${height - 13}" text-anchor="middle" class="chart-axis">${escapeHtml(humanDate(row.date).replace(", 2026", ""))}</text><text x="${x + barWidth / 2}" y="${Math.max(11, top + plotHeight - running - 5)}" text-anchor="middle" class="chart-total">${escapeHtml(shortMoney(row.total))}</text>`;
+        }).join("");
+        document.getElementById("daily-chart").innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Daily revenue trend"><title>Daily revenue trend by source</title>${grid}<line x1="${left}" y1="${top + plotHeight}" x2="${width - right}" y2="${top + plotHeight}" stroke="#cbd6e1"/>${bars}</svg>`;
+      }
+
+      function renderCountryBars(countries) {
+        const top = countries.slice(0, 10);
+        const max = Math.max(...top.map(row => row.revenue), 1);
+        const target = document.getElementById("country-bars");
+        if (!top.length) { target.innerHTML = '<div class="empty">No country revenue is available.</div>'; return; }
+        target.innerHTML = top.map(row => {
+          const parts = SOURCES.map(source => {
+            const value = row.sources[source] || 0;
+            return value > 0 ? `<span class="bar-segment" style="width:${Math.max(0, value / max * 100)}%;background:${COLORS[source]}" title="${escapeHtml(`${source}: ${money(value)}`)}"></span>` : "";
+          }).join("");
+          return `<button class="country-bar" type="button" data-country="${escapeHtml(row.country)}" aria-label="View ${escapeHtml(row.country)} detail"><span class="country-bar-name">${escapeHtml(row.country)}</span><span class="bar-track">${parts}</span><span class="country-bar-value">${money(row.revenue)}</span></button>`;
+        }).join("");
+      }
+
+      function renderCountryTable(countries) {
+        const target = document.getElementById("country-table-body");
+        const empty = document.getElementById("country-empty");
+        if (!countries.length) { target.innerHTML = ""; empty.hidden = false; return; }
+        empty.hidden = true;
+        target.innerHTML = countries.slice(0, state.limit).map((row, index) => `<tr data-country="${escapeHtml(row.country)}" class="${row.country === state.selectedCountry ? "selected" : ""}"><td class="rank">${index + 1}</td><td class="country-name">${escapeHtml(row.country)}</td><td>${money(row.revenue)}</td><td>${pct(row.share)}</td><td>${count(row.events)}</td>${SOURCES.map(source => `<td class="${row.sources[source] ? "" : "muted-cell"}">${row.sources[source] ? money(row.sources[source]) : "—"}</td>`).join("")}</tr>`).join("");
+      }
+
+      function renderSpotlight(records, countries) {
+        const target = document.getElementById("country-spotlight");
+        if (!countries.length) { target.innerHTML = '<div class="empty">Select a country after applying a filter.</div>'; return; }
+        if (!state.selectedCountry || !countries.some(row => row.country === state.selectedCountry)) state.selectedCountry = countries[0].country;
+        const country = countries.find(row => row.country === state.selectedCountry) || countries[0];
+        const channels = channelSummary(records, country.country).slice(0, 6);
+        const max = Math.max(...channels.map(row => row.revenue), 1);
+        const sourceBreakdown = SOURCES.filter(source => country.sources[source]).map(source => ({ label: source, value: country.sources[source], color: COLORS[source] }));
+        const sourceHtml = sourceBreakdown.length ? sourceBreakdown.map(item => `<div class="breakdown-row"><span class="breakdown-name">${item.label}</span><span class="mini-track"><span class="mini-fill" style="display:block;width:${item.value / country.revenue * 100}%;background:${item.color}"></span></span><span class="breakdown-value">${money(item.value)}</span></div>`).join("") : "<p class=\"small-note\">No source data in this scope.</p>";
+        const channelHtml = channels.length ? channels.map(item => `<div class="breakdown-row"><span class="breakdown-name" title="${escapeHtml(`${item.channel} | ${item.detail}`)}">${escapeHtml(`${item.channel} | ${item.detail}`)}</span><span class="mini-track"><span class="mini-fill" style="display:block;width:${item.revenue / max * 100}%;background:${COLORS[item.source] || "#60708a"}"></span></span><span class="breakdown-value">${money(item.revenue)}</span></div>`).join("") : "<p class=\"small-note\">No channel data in this scope.</p>";
+        target.innerHTML = `<div class="spotlight-grid"><div><div class="spotlight-name">${escapeHtml(country.country)}</div><div class="small-note">${count(country.events)} payment events | ${pct(country.share)} of selected revenue</div><div class="spotlight-kpi">${money(country.revenue)}</div><div class="small-note">Total revenue</div></div><div><h3>Source contribution</h3><div class="breakdown">${sourceHtml}</div><h3 style="margin-top:18px">Leading channels / PSPs</h3><div class="breakdown">${channelHtml}</div></div></div>`;
+      }
+
+      function renderMethodTable(records) {
+        const rows = channelSummary(records).slice(0, 20);
+        document.getElementById("method-table-body").innerHTML = rows.length ? rows.map(row => `<tr><td>${escapeHtml(row.source)}</td><td>${escapeHtml(row.channel)}</td><td>${escapeHtml(row.detail)}</td><td>${money(row.revenue)}</td><td>${count(row.events)}</td></tr>`).join("") : '<tr><td colspan="5" class="empty">No channel data is available.</td></tr>';
+      }
+
+      function renderQuality() {
+        const quality = DATA.meta.quality;
+        document.getElementById("quality-table-body").innerHTML = SOURCES.map(source => `<tr><td>${source}</td><td>${count(quality.rowCounts[source] || 0)}</td><td>${count(quality.duplicateSourceIds[source] || 0)}</td></tr>`).join("");
+        const conversions = (quality.payproccConversion || []).find(row => row.method === "Applied Amount (USD)");
+        const conversionNote = conversions ? `PayProcc local-currency conversion: ${count(conversions.rows)} source records, ${money(conversions.revenue)} using Applied Amount (USD).` : "No PayProcc local-currency conversion records were loaded.";
+        document.getElementById("quality-foot").textContent = `${conversionNote} ${count(quality.unmappedCountryRows)} rows total ${money(quality.unmappedCountryRevenue)} with no usable country mapping; they remain visible as Unmapped country.`;
+      }
+
+      function render() {
+        if (state.start > state.end) [state.start, state.end] = [state.end, state.start];
+        const records = filterRecords();
+        const countries = countrySummary(records);
+        const sources = sourceSummary(records);
+        const daily = dailySummary(records);
+        if (!state.selectedCountry || !countries.some(row => row.country === state.selectedCountry)) state.selectedCountry = countries[0]?.country || null;
+        document.getElementById("scope-line").textContent = `${labelDateRange(state.start, state.end)} | ${state.sources.size ? [...state.sources].join(", ") : "No revenue sources selected"}${state.search ? ` | Country search: ${state.search}` : ""}`;
+        renderKpis(records, countries, sources);
+        renderSourceCards(sources);
+        renderAnalysis(records, countries, sources);
+        renderDailyChart(daily);
+        renderCountryBars(countries);
+        renderCountryTable(countries);
+        renderSpotlight(records, countries);
+        renderMethodTable(records);
+      }
+
+      function selectCountry(country) {
+        state.selectedCountry = country;
+        render();
+        document.getElementById("country-spotlight").closest("article").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+
+      // Minimal in-browser XLSX builder. It writes summaries only and requires no external CDN.
+      const xml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
+      const encoder = new TextEncoder();
+      const crcTable = (() => { const table = new Uint32Array(256); for (let i = 0; i < 256; i += 1) { let c = i; for (let j = 0; j < 8; j += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[i] = c >>> 0; } return table; })();
+      const crc32 = bytes => { let crc = 0xffffffff; for (const byte of bytes) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8); return (crc ^ 0xffffffff) >>> 0; };
+      const u16 = value => new Uint8Array([value & 255, (value >>> 8) & 255]);
+      const u32 = value => new Uint8Array([value & 255, (value >>> 8) & 255, (value >>> 16) & 255, (value >>> 24) & 255]);
+      const bytesJoin = parts => { const size = parts.reduce((sum, part) => sum + part.length, 0); const result = new Uint8Array(size); let offset = 0; parts.forEach(part => { result.set(part, offset); offset += part.length; }); return result; };
+      const columnLetter = number => { let result = ""; let value = number + 1; while (value > 0) { const remainder = (value - 1) % 26; result = String.fromCharCode(65 + remainder) + result; value = Math.floor((value - 1) / 26); } return result; };
+      const styleIndex = cell => cell && typeof cell === "object" && Object.prototype.hasOwnProperty.call(cell, "v") ? (cell.s || 0) : 0;
+      const cellValue = cell => cell && typeof cell === "object" && Object.prototype.hasOwnProperty.call(cell, "v") ? cell.v : cell;
+      const cellXml = (cell, col, row) => {
+        const value = cellValue(cell);
+        const style = styleIndex(cell);
+        const reference = `${columnLetter(col)}${row + 1}`;
+        if (value === null || value === undefined || value === "") return `<c r="${reference}" s="${style}"/>`;
+        if (typeof value === "number") return `<c r="${reference}" s="${style}"><v>${Number.isFinite(value) ? value : 0}</v></c>`;
+        const text = String(value);
+        return `<c r="${reference}" s="${style}" t="inlineStr"><is><t${/^\s|\s$/.test(text) ? ' xml:space="preserve"' : ""}>${xml(text)}</t></is></c>`;
+      };
+      const sheetXml = sheet => {
+        const allRows = [[...sheet.headers.map(value => ({ v: value, s: 1 }))], ...sheet.rows];
+        const widthXml = (sheet.widths || []).map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join("");
+        const rowXml = allRows.map((row, index) => `<row r="${index + 1}"${index === 0 ? ' ht="22" customHeight="1"' : ""}>${row.map((cell, col) => cellXml(cell, col, index)).join("")}</row>`).join("");
+        const lastCol = columnLetter(Math.max(0, sheet.headers.length - 1));
+        const ref = `A1:${lastCol}${Math.max(1, allRows.length)}`;
+        return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="${ref}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${widthXml}</cols><sheetData>${rowXml}</sheetData><autoFilter ref="${ref}"/></worksheet>`;
+      };
+      async function deflate(bytes) {
+        if (!window.CompressionStream) throw new Error("Your browser does not support the Excel download function. Please use a current desktop browser.");
+        const stream = new CompressionStream("deflate-raw");
+        // Begin reading before writing. This avoids TransformStream backpressure
+        // in browsers that wait for the readable side to be consumed.
+        const output = new Response(stream.readable).arrayBuffer();
+        const writer = stream.writable.getWriter();
+        await writer.write(bytes);
+        await writer.close();
+        return new Uint8Array(await output);
+      }
+      async function zip(entries) {
+        const now = new Date();
+        const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+        const dosDate = ((Math.max(now.getFullYear(), 1980) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+        const prepared = [];
+        for (const entry of entries) {
+          const original = typeof entry.data === "string" ? encoder.encode(entry.data) : entry.data;
+          prepared.push({ name: entry.name, nameBytes: encoder.encode(entry.name), original, compressed: await deflate(original), crc: crc32(original) });
+        }
+        const locals = [], centrals = []; let offset = 0;
+        for (const entry of prepared) {
+          const local = bytesJoin([u32(0x04034b50), u16(20), u16(0x0800), u16(8), u16(dosTime), u16(dosDate), u32(entry.crc), u32(entry.compressed.length), u32(entry.original.length), u16(entry.nameBytes.length), u16(0), entry.nameBytes, entry.compressed]);
+          locals.push(local);
+          const central = bytesJoin([u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(8), u16(dosTime), u16(dosDate), u32(entry.crc), u32(entry.compressed.length), u32(entry.original.length), u16(entry.nameBytes.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset), entry.nameBytes]);
+          centrals.push(central); offset += local.length;
+        }
+        const centralSize = centrals.reduce((sum, item) => sum + item.length, 0);
+        const end = bytesJoin([u32(0x06054b50), u16(0), u16(0), u16(prepared.length), u16(prepared.length), u32(centralSize), u32(offset), u16(0)]);
+        return bytesJoin([...locals, ...centrals, end]);
+      }
+      async function makeXlsx(sheets) {
+        const sheetEntries = sheets.map((sheet, index) => ({ name: `xl/worksheets/sheet${index + 1}.xml`, data: sheetXml(sheet) }));
+        const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`;
+        const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`;
+        const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr date1904="0"/><sheets>${sheets.map((sheet, index) => `<sheet name="${xml(sheet.name.slice(0, 31))}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("")}</sheets></workbook>`;
+        const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+        const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="$#,##0.00;[Red]-$#,##0.00"/><numFmt numFmtId="165" formatCode="0.00%"/></numFmts><fonts count="2"><font><sz val="10"/><color theme="1"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF102A48"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+        const created = new Date().toISOString();
+        const core = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Global Revenue Intelligence</dc:title><dc:creator>Revenue Intelligence Dashboard</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${created}</dcterms:modified></cp:coreProperties>`;
+        const app = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Global Revenue Intelligence</Application><HeadingPairs><vt:vector size="2" baseType="variant"><vt:variant><vt:lpstr>Worksheets</vt:lpstr></vt:variant><vt:variant><vt:i4>${sheets.length}</vt:i4></vt:variant></vt:vector></HeadingPairs><TitlesOfParts><vt:vector size="${sheets.length}" baseType="lpstr">${sheets.map(sheet => `<vt:lpstr>${xml(sheet.name)}</vt:lpstr>`).join("")}</vt:vector></TitlesOfParts></Properties>`;
+        return zip([{ name: "[Content_Types].xml", data: contentTypes }, { name: "_rels/.rels", data: rels }, { name: "xl/workbook.xml", data: workbook }, { name: "xl/_rels/workbook.xml.rels", data: workbookRels }, { name: "xl/styles.xml", data: styles }, { name: "docProps/core.xml", data: core }, { name: "docProps/app.xml", data: app }, ...sheetEntries]);
+      }
+
+      function exportSheets(records) {
+        const countries = countrySummary(records);
+        const daily = dailySummary(records);
+        const sources = sourceSummary(records);
+        const channels = channelSummary(records);
+        const c = value => ({ v: round(value), s: 2 });
+        const n = value => ({ v: Number(value || 0), s: 3 });
+        const percent = value => ({ v: Number(value || 0) / 100, s: 4 });
+        const countryRows = countries.map((row, index) => [n(index + 1), row.country, c(row.revenue), percent(row.share), n(row.events), ...SOURCES.map(source => c(row.sources[source] || 0))]);
+        const dailyRows = daily.map(row => [row.date, c(row.total), ...SOURCES.map(source => c(row.sources[source] || 0))]);
+        const sourceRows = sources.map(row => [row.source, c(row.revenue), percent(row.share), n(row.events)]);
+        const channelRows = channels.map(row => [row.source, row.channel, row.detail, c(row.revenue), n(row.events)]);
+        const q = DATA.meta.quality;
+        const qualityRows = SOURCES.map(source => [source, n(q.rowCounts[source] || 0), n(q.duplicateSourceIds[source] || 0), n(q.rejectedRows[source] || 0)]);
+        qualityRows.push(["Unmapped country rows", n(q.unmappedCountryRows), "", c(q.unmappedCountryRevenue)]);
+        (q.payproccConversion || []).forEach(row => qualityRows.push([`PayProcc: ${row.method}`, n(row.rows), "", c(row.revenue)]));
+        const scope = `Filter scope: ${labelDateRange(state.start, state.end)} | ${[...state.sources].join(", ") || "No sources"}${state.search ? ` | Country search: ${state.search}` : ""}`;
+        return [
+          { name: "Country Revenue", headers: ["Rank", "Country", "Revenue (USD)", "Revenue share", "Payment events", ...SOURCES], rows: countryRows, widths: [9, 30, 18, 14, 17, 16, 16, 16, 18] },
+          { name: "Daily Revenue", headers: ["Date", "Total revenue (USD)", ...SOURCES], rows: dailyRows, widths: [16, 22, 18, 18, 18, 18] },
+          { name: "Source Revenue", headers: ["Source", "Revenue (USD)", "Revenue share", "Payment events"], rows: sourceRows, widths: [18, 20, 16, 18] },
+          { name: "Payment Channels", headers: ["Source", "Channel", "PSP or payment method", "Revenue (USD)", "Payment events"], rows: channelRows, widths: [16, 25, 30, 20, 18] },
+          { name: "Data Quality", headers: ["Check", "Count", "Duplicate provider IDs", "Revenue (USD)"], rows: qualityRows, widths: [36, 20, 24, 20] },
+          { name: "Methodology", headers: ["Item", "Detail"], rows: [["Export scope", scope], ["Revenue basis", DATA.meta.revenueDefinition], ["Date basis", DATA.meta.dateDefinition], ...DATA.meta.logic.map((line, index) => [`Calculation rule ${index + 1}`, line])], widths: [24, 110] },
+        ];
+      }
+
+      async function downloadExcel() {
+        const button = document.getElementById("download-excel");
+        const original = button.textContent;
+        try {
+          button.disabled = true; button.textContent = "Preparing Excel…";
+          const bytes = await makeXlsx(exportSheets(filterRecords()));
+          const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = `global-revenue-intelligence_${state.start}_${state.end}.xlsx`;
+          document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+        } catch (error) {
+          console.error(error);
+          window.alert(error.message || "Could not create the Excel workbook.");
+        } finally {
+          button.disabled = false; button.textContent = original;
+        }
+      }
+
+      document.getElementById("start-date").value = state.start;
+      document.getElementById("end-date").value = state.end;
+      document.getElementById("start-date").addEventListener("change", event => { state.start = event.target.value || DATA.meta.periodStart; render(); });
+      document.getElementById("end-date").addEventListener("change", event => { state.end = event.target.value || DATA.meta.periodEnd; render(); });
+      document.getElementById("country-search").addEventListener("input", event => { state.search = event.target.value; render(); });
+      document.getElementById("country-limit").addEventListener("change", event => { state.limit = Number(event.target.value); render(); });
+      document.getElementById("reset-filters").addEventListener("click", () => {
+        state.start = DATA.meta.periodStart; state.end = DATA.meta.periodEnd; state.sources = new Set(SOURCES); state.search = ""; state.limit = 25; state.selectedCountry = null;
+        document.getElementById("start-date").value = state.start; document.getElementById("end-date").value = state.end; document.getElementById("country-search").value = ""; document.getElementById("country-limit").value = "25";
+        renderSourceToggles(); render();
+      });
+      document.getElementById("download-excel").addEventListener("click", downloadExcel);
+      document.getElementById("country-table-body").addEventListener("click", event => { const row = event.target.closest("tr[data-country]"); if (row) selectCountry(row.dataset.country); });
+      document.getElementById("country-bars").addEventListener("click", event => { const row = event.target.closest("[data-country]"); if (row) selectCountry(row.dataset.country); });
+
+      renderHeader();
+      renderSourceToggles();
+      renderQuality();
+      render();
+      window.__revenueDashboard = { exportSheets, makeXlsx, getRecords: filterRecords };
+    })();
+  </script>
+</body>
+</html>
