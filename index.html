@@ -65,7 +65,7 @@
 
     .toolbar {
       display: grid;
-      grid-template-columns: minmax(165px, .8fr) minmax(165px, .8fr) minmax(250px, 1.35fr) minmax(170px, .8fr) auto auto;
+      grid-template-columns: minmax(165px, .8fr) minmax(165px, .8fr) minmax(250px, 1.35fr) minmax(170px, .8fr) auto auto auto;
       gap: 12px;
       align-items: end;
       background: var(--card);
@@ -92,6 +92,46 @@
     .button-primary:hover { background: #1c61d6; }
     .button-secondary { background: #fff; color: #33465f; border-color: #cbd6e2; }
     .button-secondary:hover { background: #f3f6fa; }
+
+    [hidden] { display: none !important; }
+    .upload-shell {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 32px 20px;
+      background: radial-gradient(circle at 50% -12%, #e7f0ff 0, rgba(231, 240, 255, 0) 44%), var(--canvas);
+    }
+    .upload-panel { width: min(100%, 920px); text-align: center; }
+    .upload-icon {
+      width: 74px; height: 74px; display: grid; place-items: center; margin: 0 auto 22px; border-radius: 22px;
+      background: linear-gradient(145deg, #e6efff, #f7faff); color: var(--blue); box-shadow: 0 10px 25px rgba(46, 114, 232, .13);
+    }
+    .upload-icon svg { width: 39px; height: 39px; }
+    .upload-panel h1 { margin-bottom: 10px; font-size: clamp(2rem, 4vw, 3rem); }
+    .upload-intro { margin: 0 auto; max-width: 650px; color: #617087; font-size: 1.08rem; }
+    .upload-card { margin-top: 36px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px; box-shadow: var(--shadow); text-align: left; }
+    .drop-zone {
+      min-height: 255px; display: grid; place-items: center; border: 2px dashed #cfdae8; border-radius: 13px; padding: 34px 24px;
+      text-align: center; color: #35445a; background: linear-gradient(180deg, #fcfdff, #f8fbff); transition: .16s ease;
+    }
+    .drop-zone.is-dragging { border-color: var(--blue); background: #eff6ff; transform: translateY(-1px); }
+    .drop-zone-content { display: grid; justify-items: center; gap: 10px; }
+    .drop-zone-icon { color: var(--blue); }
+    .drop-zone-icon svg { width: 42px; height: 42px; }
+    .drop-zone strong { font-size: 1.22rem; }
+    .drop-zone p { margin: 0; color: var(--muted); }
+    .drop-zone input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .drop-zone .button { display: inline-flex; align-items: center; }
+    .upload-file-list { display: grid; gap: 8px; margin-top: 14px; }
+    .upload-file { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 9px; background: #f7f9fc; color: #35445a; font-size: .86rem; }
+    .upload-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .upload-file small { color: #718096; white-space: nowrap; }
+    .upload-actions { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+    .upload-actions .button { min-width: 185px; }
+    .upload-status { min-height: 22px; margin: 13px 0 0; text-align: center; color: #5f6f84; font-size: .86rem; }
+    .upload-status.error { color: #b42338; }
+    .upload-hint { margin: 22px 4px 0; color: #68778d; font-size: .8rem; text-align: center; }
+    .upload-hint strong { color: #3d4e66; }
 
     .scope-line { margin: 14px 2px 0; color: var(--muted); font-size: .83rem; }
     .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
@@ -188,6 +228,11 @@
       .source-cards { grid-template-columns: 1fr 1fr; }
     }
     @media (max-width: 500px) {
+      .upload-shell { padding: 22px 14px; }
+      .upload-card { padding: 12px; }
+      .drop-zone { min-height: 230px; padding: 28px 16px; }
+      .upload-actions { flex-direction: column; }
+      .upload-actions .button { width: 100%; }
       .source-cards { grid-template-columns: 1fr; }
       .kpis { grid-template-columns: 1fr 1fr; }
       .kpi:last-child { grid-column: 1 / -1; }
@@ -196,7 +241,25 @@
   </style>
 </head>
 <body>
-  <main class="shell">
+  <main id="upload-screen" class="upload-shell">
+    <section class="upload-panel" aria-labelledby="upload-title">
+      <div class="upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></div>
+      <h1 id="upload-title">Welcome to Revenue Analytics</h1>
+      <p class="upload-intro">Upload your source reports to generate a country-level revenue analysis. Nothing is preloaded, and your files are processed only in this browser.</p>
+      <div class="upload-card">
+        <label id="drop-zone" class="drop-zone" for="upload-files">
+          <input id="upload-files" type="file" accept=".csv,.xlsx" multiple>
+          <span class="drop-zone-content"><span class="drop-zone-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2"/></svg></span><strong>Upload revenue reports</strong><span>Drag and drop CSV or XLSX files here, or choose files from your computer.</span><span class="button button-secondary" role="button">Browse files</span></span>
+        </label>
+        <div id="upload-file-list" class="upload-file-list" aria-live="polite"></div>
+        <div class="upload-actions"><button id="clear-upload" class="button button-secondary" type="button" hidden>Clear selection</button><button id="analyze-files" class="button button-primary" type="button" disabled>Analyze reports</button></div>
+        <p id="upload-status" class="upload-status" aria-live="polite"></p>
+      </div>
+      <p class="upload-hint"><strong>Automatic report recognition:</strong> Crypto country revenue, ZEN Settlement, PayProcc Transactions, and BridgerPay Transactions. Upload one or more reports together.</p>
+    </section>
+  </main>
+
+  <main id="dashboard" class="shell" hidden>
     <header class="topbar">
       <div class="eyebrow">Revenue reporting</div>
       <h1>Global Revenue Intelligence</h1>
@@ -211,6 +274,7 @@
       <div class="field"><label for="country-search">Find a country</label><input id="country-search" type="search" placeholder="Search country"></div>
       <button id="reset-filters" class="button button-secondary" type="button">Reset filters</button>
       <button id="download-excel" class="button button-primary" type="button">Download filtered Excel</button>
+      <button id="new-analysis" class="button button-secondary" type="button">Upload new reports</button>
     </section>
     <p id="scope-line" class="scope-line">Loading data…</p>
 
@@ -275,24 +339,19 @@
       <div class="card-head"><div><h2>Calculation logic</h2><p>These rules are also included in the Excel download.</p></div></div>
       <div class="logic"><ul id="logic-left"></ul><ul id="logic-right"></ul></div>
     </section>
-    <p class="footer">The published data contains aggregated reporting fields only. Customer and payment-card data are not included.</p>
+    <p class="footer">Your uploaded reports are processed locally in this browser. Customer, payment-card, and transaction-identifier fields are not displayed in the dashboard or export.</p>
   </main>
 
-  <script src="data.js"></script>
   <script>
     (() => {
       "use strict";
-      const DATA = window.REVENUE_DATA;
-      if (!DATA || !Array.isArray(DATA.records)) {
-        document.body.innerHTML = '<main class="shell"><p class="empty">The dashboard data could not be loaded.</p></main>';
-        return;
-      }
+      let DATA = null;
 
       const COLORS = { Crypto: "#0f9e8d", ZEN: "#7765d6", PayProcc: "#e2a937", BridgerPay: "#2e72e8" };
       const SOURCES = ["Crypto", "ZEN", "PayProcc", "BridgerPay"];
       const state = {
-        start: DATA.meta.periodStart,
-        end: DATA.meta.periodEnd,
+        start: "",
+        end: "",
         sources: new Set(SOURCES),
         search: "",
         selectedCountry: null,
@@ -310,6 +369,433 @@
       const pct = value => `${Number(value || 0).toFixed(2)}%`;
       const humanDate = date => dateFormatter.format(new Date(`${date}T00:00:00Z`));
       const labelDateRange = (start, end) => start === end ? humanDate(start) : `${humanDate(start)} to ${humanDate(end)}`;
+
+      // Upload and parsing: reports stay in the visitor's browser. No source report
+      // is sent to Netlify or another server.
+      const textDecoder = new TextDecoder("utf-8");
+      const regionNames = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
+      const ISO_REGION_CODES = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW".split(" ");
+      const normaliseCountryName = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const countryNameToCode = new Map();
+      if (regionNames) ISO_REGION_CODES.forEach(code => {
+        try { countryNameToCode.set(normaliseCountryName(regionNames.of(code)), code); } catch (_) { /* use a visible, unmapped country label below */ }
+      });
+      const COUNTRY_NAME_ALIASES = new Map(Object.entries({
+        "antigua and barbuda": "AG", "bolivia plurinational state of": "BO", "bosnia and herzegovina": "BA", "congo the democratic republic of the": "CD", "czech republic": "CZ", "hong kong": "HK", "iran islamic republic of": "IR", "korea democratic people s republic of": "KP", "korea republic of": "KR", "kosovo": "XK", "lao people s democratic republic": "LA", "macao": "MO", "moldova republic of": "MD", "myanmar": "MM", "palestinian territory occupied": "PS", "russian federation": "RU", "saint vincent and the grenadines": "VC", "south georgia and the south sandwich islands": "GS", "swaziland": "SZ", "syrian arab republic": "SY", "taiwan province of china": "TW", "tanzania united republic of": "TZ", "trinidad and tobago": "TT", "turkey": "TR", "united states minor outlying islands": "UM", "venezuela bolivarian republic of": "VE", "viet nam": "VN", "virgin islands british": "VG", "virgin islands u s": "VI",
+      }));
+      let pendingFiles = [];
+
+      const normaliseHeader = value => String(value ?? "").replace(/^\uFEFF/, "").trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g, "");
+      const field = (row, name) => row[normaliseHeader(name)] ?? "";
+      const displayText = value => String(value ?? "").trim().replace(/[_-]+/g, " ").replace(/\s+/g, " ").replace(/\b\w/g, char => char.toUpperCase());
+      const fileSize = bytes => bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(bytes < 1024 * 10 ? 1 : 0)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+
+      function parseCsvRows(input) {
+        const rows = [];
+        let row = [], value = "", quoted = false;
+        for (let index = 0; index < input.length; index += 1) {
+          const char = input[index];
+          if (quoted) {
+            if (char === '"') {
+              if (input[index + 1] === '"') { value += '"'; index += 1; }
+              else quoted = false;
+            } else value += char;
+          } else if (char === '"' && value === "") quoted = true;
+          else if (char === ",") { row.push(value); value = ""; }
+          else if (char === "\n") { row.push(value.replace(/\r$/, "")); rows.push(row); row = []; value = ""; }
+          else value += char;
+        }
+        if (value || row.length) { row.push(value.replace(/\r$/, "")); rows.push(row); }
+        return rows.filter(current => current.some(cell => String(cell).trim() !== ""));
+      }
+
+      function columnIndex(reference) {
+        const letters = String(reference || "").replace(/\d/g, "").toUpperCase();
+        let output = 0;
+        for (const letter of letters) output = output * 26 + letter.charCodeAt(0) - 64;
+        return Math.max(0, output - 1);
+      }
+
+      const readU16 = (bytes, offset) => bytes[offset] | (bytes[offset + 1] << 8);
+      const readU32 = (bytes, offset) => (bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24)) >>> 0;
+
+      async function inflateRaw(bytes) {
+        if (!window.DecompressionStream) throw new Error("This browser cannot read XLSX files. Please upload the report as CSV or use a current Chrome, Edge, Safari, or Firefox browser.");
+        const stream = new DecompressionStream("deflate-raw");
+        const output = new Response(stream.readable).arrayBuffer();
+        const writer = stream.writable.getWriter();
+        await writer.write(bytes);
+        await writer.close();
+        return new Uint8Array(await output);
+      }
+
+      async function unzipXlsx(file) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let end = -1;
+        for (let index = bytes.length - 22; index >= Math.max(0, bytes.length - 65558); index -= 1) {
+          if (readU32(bytes, index) === 0x06054b50) { end = index; break; }
+        }
+        if (end < 0) throw new Error(`${file.name} is not a readable XLSX workbook.`);
+        let offset = readU32(bytes, end + 16);
+        const entries = new Map();
+        while (offset + 46 <= bytes.length && readU32(bytes, offset) === 0x02014b50) {
+          const method = readU16(bytes, offset + 10);
+          const compressedSize = readU32(bytes, offset + 20);
+          const nameLength = readU16(bytes, offset + 28);
+          const extraLength = readU16(bytes, offset + 30);
+          const commentLength = readU16(bytes, offset + 32);
+          const localOffset = readU32(bytes, offset + 42);
+          const name = textDecoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
+          if (readU32(bytes, localOffset) !== 0x04034b50) throw new Error(`${file.name} contains an invalid XLSX entry.`);
+          const localNameLength = readU16(bytes, localOffset + 26);
+          const localExtraLength = readU16(bytes, localOffset + 28);
+          const compressed = bytes.subarray(localOffset + 30 + localNameLength + localExtraLength, localOffset + 30 + localNameLength + localExtraLength + compressedSize);
+          if (method === 0) entries.set(name, compressed);
+          else if (method === 8) entries.set(name, await inflateRaw(compressed));
+          else throw new Error(`${file.name} uses an unsupported XLSX compression method.`);
+          offset += 46 + nameLength + extraLength + commentLength;
+        }
+        return entries;
+      }
+
+      function xmlDocument(text, name) {
+        const document = new DOMParser().parseFromString(text, "application/xml");
+        if (document.getElementsByTagName("parsererror").length) throw new Error(`${name} contains invalid spreadsheet XML.`);
+        return document;
+      }
+
+      function parseXlsxSheet(xml, sharedStrings) {
+        const document = xmlDocument(xml, "The XLSX workbook");
+        const rows = [];
+        for (const rowNode of document.getElementsByTagNameNS("*", "row")) {
+          const row = [];
+          for (const cell of Array.from(rowNode.children).filter(node => node.localName === "c")) {
+            const index = columnIndex(cell.getAttribute("r"));
+            const type = cell.getAttribute("t");
+            const rawValue = cell.getElementsByTagNameNS("*", "v")[0]?.textContent ?? "";
+            let value = rawValue;
+            if (type === "inlineStr") value = Array.from(cell.getElementsByTagNameNS("*", "t")).map(node => node.textContent).join("");
+            else if (type === "s") value = sharedStrings[Number(rawValue)] ?? "";
+            else if (type === "b") value = rawValue === "1";
+            else if (type !== "str" && rawValue !== "" && Number.isFinite(Number(rawValue))) value = Number(rawValue);
+            row[index] = value;
+          }
+          rows.push(row);
+        }
+        return rows;
+      }
+
+      async function parseXlsxRows(file) {
+        const entries = await unzipXlsx(file);
+        const sharedXml = entries.get("xl/sharedStrings.xml");
+        const sharedStrings = sharedXml ? Array.from(xmlDocument(textDecoder.decode(sharedXml), file.name).getElementsByTagNameNS("*", "si")).map(node => Array.from(node.getElementsByTagNameNS("*", "t")).map(item => item.textContent).join("")) : [];
+        const worksheet = [...entries.keys()].filter(name => /^xl\/worksheets\/sheet\d+\.xml$/i.test(name)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0];
+        if (!worksheet) throw new Error(`${file.name} does not contain a worksheet.`);
+        return parseXlsxSheet(textDecoder.decode(entries.get(worksheet)), sharedStrings).filter(row => row.some(cell => String(cell ?? "").trim() !== ""));
+      }
+
+      async function readTabularRows(file) {
+        const lowerName = file.name.toLocaleLowerCase();
+        if (lowerName.endsWith(".csv") || file.type === "text/csv") return parseCsvRows(await file.text());
+        if (lowerName.endsWith(".xlsx")) return parseXlsxRows(file);
+        throw new Error(`${file.name} is not supported. Use CSV or XLSX.`);
+      }
+
+      function rowsToObjects(rows) {
+        if (rows.length < 2) return [];
+        const headers = rows[0].map(normaliseHeader);
+        return rows.slice(1).filter(row => row.some(value => String(value ?? "").trim() !== "")).map(row => {
+          const output = {};
+          headers.forEach((header, index) => { if (!Object.prototype.hasOwnProperty.call(output, header)) output[header] = row[index] ?? ""; });
+          return output;
+        });
+      }
+
+      function detectSource(rows) {
+        if (!rows.length) return null;
+        const headers = new Set(rows[0].map(normaliseHeader));
+        const has = (...items) => items.every(item => headers.has(normaliseHeader(item)));
+        if (has("payment_date", "country", "payments", "revenue")) return "Crypto";
+        if (has("merchant_id", "stl_date", "transaction_type", "transaction_amount", "customer_country")) return "ZEN";
+        if (has("payment_public_id", "transaction_date", "payer_country", "applied_amount", "payment_method")) return "PayProcc";
+        if (has("processing_date", "pspName", "merchantOrderId", "amount", "status")) return "BridgerPay";
+        return null;
+      }
+
+      function numberValue(value) {
+        if (typeof value === "number") return Number.isFinite(value) ? value : NaN;
+        const raw = String(value ?? "").trim();
+        if (!raw || /^(n\/?a|null|undefined|-)$/i.test(raw)) return NaN;
+        const negative = /^\(.*\)$/.test(raw);
+        const parsed = Number(raw.replace(/[,$\s()]/g, ""));
+        return Number.isFinite(parsed) ? (negative ? -Math.abs(parsed) : parsed) : NaN;
+      }
+
+      function isoDate(value) {
+        if (typeof value === "number" && value > 20000 && value < 80000) return new Date(Date.UTC(1899, 11, 30) + Math.round(value * 86400000)).toISOString().slice(0, 10);
+        const raw = String(value ?? "").trim();
+        if (/^\d+(\.\d+)?$/.test(raw)) { const serial = Number(raw); return serial > 20000 && serial < 80000 ? isoDate(serial) : null; }
+        const isoMatch = raw.match(/^(\d{4})[-/]?(\d{2})[-/]?(\d{2})/);
+        if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+        const dmyMatch = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+        if (dmyMatch) return `${dmyMatch[3]}-${dmyMatch[2].padStart(2, "0")}-${dmyMatch[1].padStart(2, "0")}`;
+        return null;
+      }
+
+      function countryDetails(value) {
+        const raw = String(value ?? "").trim();
+        if (/^nan$/i.test(raw)) return { country: `Unknown country code (${raw.toUpperCase()})`, countryCode: "UNMAPPED", countryMapped: false };
+        if (!raw || /^(n\s*\/\s*a|null|unknown|unmapped|-)$/i.test(raw)) return { country: "Unmapped country", countryCode: "UNMAPPED", countryMapped: false };
+        let code = raw.toUpperCase();
+        if (code === "UK") code = "GB";
+        if (!/^[A-Z]{2}$/.test(code)) code = COUNTRY_NAME_ALIASES.get(normaliseCountryName(raw)) || countryNameToCode.get(normaliseCountryName(raw)) || "";
+        if (/^[A-Z]{2}$/.test(code) && regionNames) {
+          try {
+            const name = regionNames.of(code);
+            if (name && name !== code) return { country: name, countryCode: code, countryMapped: true };
+          } catch (_) { /* leave an unsupported country code visible for review */ }
+        }
+        if (/^[A-Z]{2,3}$/.test(code)) return { country: `Unknown country code (${code})`, countryCode: "UNMAPPED", countryMapped: false };
+        return { country: raw, countryCode: raw, countryMapped: true };
+      }
+
+      function channelName(value, fallback = "Other") {
+        const raw = String(value ?? "").trim();
+        const lower = raw.toLocaleLowerCase().replace(/[_-]/g, " ");
+        if (!lower) return fallback;
+        if (lower.includes("apple")) return "Apple Pay";
+        if (lower.includes("google")) return "Google Pay";
+        if (lower.includes("paypal")) return "PayPal";
+        if (lower.includes("card")) return "Card";
+        if (lower.includes("virtual")) return "Virtual";
+        return displayText(raw);
+      }
+
+      function createQuality() {
+        return {
+          rowCounts: Object.fromEntries(SOURCES.map(source => [source, 0])),
+          duplicateSourceIds: Object.fromEntries(SOURCES.map(source => [source, 0])),
+          rejectedRows: Object.fromEntries(SOURCES.map(source => [source, 0])),
+          unmappedCountryRows: 0,
+          unmappedCountryRevenue: 0,
+          payproccConversion: [],
+          refundRows: 0,
+          refundAmount: 0,
+        };
+      }
+
+      function addRecord(context, record, id) {
+        const { quality, seen } = context;
+        const source = record.source;
+        const fingerprint = String(id || [record.date, record.country, record.channel, record.detail, record.revenue, record.events].join("\u0001"));
+        if (!record.date || !Number.isFinite(record.revenue) || !Number.isFinite(record.events) || record.events < 0) { quality.rejectedRows[source] += 1; return; }
+        if (seen[source].has(fingerprint)) { quality.duplicateSourceIds[source] += 1; return; }
+        seen[source].add(fingerprint);
+        record.revenue = round(record.revenue);
+        quality.rowCounts[source] += 1;
+        if (!record.countryMapped) { quality.unmappedCountryRows += 1; quality.unmappedCountryRevenue += Math.abs(record.revenue); }
+        if (record.isRefund) { quality.refundRows += record.events; quality.refundAmount += Math.abs(record.revenue); }
+        if (source === "PayProcc") {
+          const entry = context.payproccConversion.get(record.conversionMethod) || { method: record.conversionMethod, rows: 0, revenue: 0 };
+          entry.rows += 1; entry.revenue += record.revenue; context.payproccConversion.set(record.conversionMethod, entry);
+        }
+        context.records.push(record);
+      }
+
+      function ingestCrypto(rows, context) {
+        for (const row of rows) {
+          const country = countryDetails(field(row, "country"));
+          const date = isoDate(field(row, "payment_date"));
+          const revenue = numberValue(field(row, "revenue"));
+          const events = numberValue(field(row, "payments"));
+          addRecord(context, { date, ...country, source: "Crypto", channel: "Crypto", detail: "Crypto", isRefund: false, sourceCurrency: "USD", conversionMethod: "Reported USD", revenue, events: Number.isFinite(events) ? events : NaN }, `crypto|${date}|${country.country}|${events}|${revenue}`);
+        }
+      }
+
+      function ingestZen(rows, context) {
+        for (const row of rows) {
+          const type = String(field(row, "transaction_type")).trim().toLocaleLowerCase();
+          if (type && !type.includes("purchase") && !type.includes("refund")) { context.quality.rejectedRows.ZEN += 1; continue; }
+          const isRefund = type.includes("refund");
+          const country = countryDetails(field(row, "customer_country"));
+          const amount = numberValue(field(row, "transaction_amount"));
+          const date = isoDate(field(row, "stl_date")) || isoDate(field(row, "accepted_at")) || isoDate(field(row, "created_at"));
+          const channel = channelName(field(row, "payment_channel"), "Card");
+          const detail = displayText(field(row, "payment_method")) || "Card";
+          addRecord(context, { date, ...country, source: "ZEN", channel, detail, isRefund, sourceCurrency: String(field(row, "transaction_currency") || "USD").toUpperCase(), conversionMethod: "Reported USD", revenue: isRefund ? -Math.abs(amount) : Math.abs(amount), events: 1 }, field(row, "transaction_id") || field(row, "merchant_transaction_id"));
+        }
+      }
+
+      function ingestPayProcc(rows, context) {
+        for (const row of rows) {
+          const status = String(field(row, "status")).trim().toLocaleLowerCase();
+          if (status && !["success", "approved", "paid", "captured"].includes(status)) { context.quality.rejectedRows.PayProcc += 1; continue; }
+          const currency = String(field(row, "currency") || "USD").trim().toUpperCase();
+          const amount = numberValue(field(row, "amount"));
+          const applied = numberValue(field(row, "applied_amount"));
+          const rate = numberValue(field(row, "exchange_rate"));
+          const useReportedUsd = currency === "USD";
+          const revenue = useReportedUsd ? amount : (Number.isFinite(applied) ? applied : (Number.isFinite(amount) && Number.isFinite(rate) && rate ? amount / rate : NaN));
+          const country = countryDetails(field(row, "payer_country") || field(row, "payer_geoip_country"));
+          const date = isoDate(field(row, "transaction_date"));
+          addRecord(context, { date, ...country, source: "PayProcc", channel: channelName(field(row, "payment_method"), "Other"), detail: currency || "USD", isRefund: false, sourceCurrency: currency || "USD", conversionMethod: useReportedUsd ? "Reported USD" : "Applied Amount (USD)", revenue: Math.abs(revenue), events: 1 }, field(row, "payment_public_id") || field(row, "transaction_id") || field(row, "merchant_order_id"));
+        }
+      }
+
+      function ingestBridgerPay(rows, context) {
+        for (const row of rows) {
+          const status = String(field(row, "status")).trim().toLocaleLowerCase();
+          if (status && !["approved", "success", "paid", "captured"].includes(status)) { context.quality.rejectedRows.BridgerPay += 1; continue; }
+          const country = countryDetails(field(row, "country"));
+          const date = isoDate(field(row, "processing_date"));
+          const currency = String(field(row, "currency") || "USD").trim().toUpperCase();
+          addRecord(context, { date, ...country, source: "BridgerPay", channel: channelName(field(row, "payment_method"), "Other"), detail: String(field(row, "psp_name") || "Unknown").trim(), isRefund: false, sourceCurrency: currency || "USD", conversionMethod: currency === "USD" ? "Reported USD" : "Reported amount", revenue: Math.abs(numberValue(field(row, "amount"))), events: 1 }, field(row, "id") || field(row, "transaction_id") || field(row, "merchant_order_id"));
+        }
+      }
+
+      function aggregateRecords(records) {
+        const groups = new Map();
+        for (const record of records) {
+          const key = [record.date, record.country, record.countryCode, record.countryMapped, record.source, record.channel, record.detail, record.isRefund, record.sourceCurrency, record.conversionMethod].join("\u0001");
+          const current = groups.get(key) || { ...record, revenue: 0, events: 0 };
+          current.revenue += record.revenue;
+          current.events += record.events;
+          groups.set(key, current);
+        }
+        return [...groups.values()].map(record => ({ ...record, revenue: round(record.revenue) }));
+      }
+
+      function buildDashboardData(context) {
+        const records = aggregateRecords(context.records);
+        const dates = records.map(record => record.date).filter(Boolean).sort();
+        if (!records.length || !dates.length) throw new Error("No qualifying revenue rows were found. Check that the selected reports are CSV/XLSX exports from the supported sources.");
+        const quality = context.quality;
+        quality.unmappedCountryRevenue = round(quality.unmappedCountryRevenue);
+        quality.refundAmount = round(quality.refundAmount);
+        quality.payproccConversion = [...context.payproccConversion.values()].map(item => ({ ...item, revenue: round(item.revenue) }));
+        const totalRevenue = records.reduce((sum, record) => sum + record.revenue, 0);
+        const countries = new Map();
+        for (const record of records) countries.set(record.country, (countries.get(record.country) || 0) + record.revenue);
+        const topFive = [...countries.values()].sort((a, b) => b - a).slice(0, 5).reduce((sum, value) => sum + value, 0);
+        const sourceSummary = SOURCES.map(source => {
+          const sourceRecords = records.filter(record => record.source === source);
+          const revenue = sourceRecords.reduce((sum, record) => sum + record.revenue, 0);
+          return { source, revenue: round(revenue), events: sourceRecords.reduce((sum, record) => sum + record.events, 0), refunds: sourceRecords.filter(record => record.isRefund).reduce((sum, record) => sum + record.events, 0), refundAmount: round(sourceRecords.filter(record => record.isRefund).reduce((sum, record) => sum + Math.abs(record.revenue), 0)), share: totalRevenue ? round(revenue / totalRevenue * 100) : 0 };
+        }).sort((left, right) => right.revenue - left.revenue);
+        return {
+          records,
+          meta: {
+            title: "Global Revenue Intelligence",
+            periodStart: dates[0],
+            periodEnd: dates[dates.length - 1],
+            currency: "USD",
+            revenueDefinition: "Gross customer revenue after customer refunds and before PSP fees or settlement deductions.",
+            dateDefinition: "Each source is shown on its report date. No cross-source time-zone conversion is applied.",
+            privacy: "Files are processed locally in the browser and are not uploaded to a server.",
+            metrics: { revenue: round(totalRevenue), events: records.reduce((sum, record) => sum + record.events, 0), countries: countries.size, sourceRows: SOURCES.reduce((sum, source) => sum + quality.rowCounts[source], 0), refundRows: quality.refundRows, refundAmount: quality.refundAmount, topFiveShare: totalRevenue ? round(topFive / totalRevenue * 100) : 0 },
+            sourceSummary,
+            quality,
+            logic: ["Crypto uses the reported daily country revenue and payment count.", "ZEN uses transaction amount. Refunds are deducted from revenue.", "PayProcc uses Amount for USD transactions and Applied Amount in USD for local-currency transactions. Amount divided by the source exchange rate is used only as a fallback.", "BridgerPay includes approved payments and uses the unique provider record ID for duplicate checks.", "Country codes are expanded to full country names. Rows without a usable country mapping remain visible for review."],
+          },
+        };
+      }
+
+      async function parseUploadedFiles(files) {
+        const context = { records: [], quality: createQuality(), seen: Object.fromEntries(SOURCES.map(source => [source, new Set()])), payproccConversion: new Map() };
+        const messages = [];
+        for (const file of files) {
+          const rows = await readTabularRows(file);
+          const source = detectSource(rows);
+          if (!source) { messages.push(`${file.name}: skipped because its report format was not recognized.`); continue; }
+          const objects = rowsToObjects(rows);
+          const before = context.quality.rowCounts[source];
+          if (source === "Crypto") ingestCrypto(objects, context);
+          if (source === "ZEN") ingestZen(objects, context);
+          if (source === "PayProcc") ingestPayProcc(objects, context);
+          if (source === "BridgerPay") ingestBridgerPay(objects, context);
+          messages.push(`${file.name}: ${source} report recognized, ${context.quality.rowCounts[source] - before} qualifying rows loaded.`);
+        }
+        return { data: buildDashboardData(context), messages };
+      }
+
+      function setUploadStatus(message = "", isError = false) {
+        const status = document.getElementById("upload-status");
+        status.textContent = message;
+        status.classList.toggle("error", isError);
+      }
+
+      function renderPendingFiles() {
+        const list = document.getElementById("upload-file-list");
+        list.innerHTML = pendingFiles.map(file => `<div class="upload-file"><span title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</span><small>${fileSize(file.size)}</small></div>`).join("");
+        document.getElementById("analyze-files").disabled = !pendingFiles.length;
+        document.getElementById("clear-upload").hidden = !pendingFiles.length;
+      }
+
+      function setPendingFiles(files) {
+        pendingFiles = [...files].filter(file => /\.(csv|xlsx)$/i.test(file.name));
+        const unsupported = [...files].length - pendingFiles.length;
+        renderPendingFiles();
+        setUploadStatus(unsupported ? `${unsupported} unsupported file${unsupported === 1 ? " was" : "s were"} ignored. Upload CSV or XLSX reports.` : pendingFiles.length ? `${pendingFiles.length} report${pendingFiles.length === 1 ? " is" : "s are"} ready to analyze.` : "", unsupported > 0 && !pendingFiles.length);
+      }
+
+      function activateDashboard(data) {
+        DATA = data;
+        state.start = DATA.meta.periodStart;
+        state.end = DATA.meta.periodEnd;
+        state.sources = new Set(SOURCES);
+        state.search = "";
+        state.selectedCountry = null;
+        state.limit = 25;
+        document.getElementById("start-date").value = state.start;
+        document.getElementById("end-date").value = state.end;
+        document.getElementById("country-search").value = "";
+        document.getElementById("country-limit").value = "25";
+        document.getElementById("upload-screen").hidden = true;
+        document.getElementById("dashboard").hidden = false;
+        renderHeader();
+        renderSourceToggles();
+        renderQuality();
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function returnToUpload() {
+        DATA = null;
+        pendingFiles = [];
+        document.getElementById("upload-files").value = "";
+        document.getElementById("dashboard").hidden = true;
+        document.getElementById("upload-screen").hidden = false;
+        renderPendingFiles();
+        setUploadStatus("");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function initialiseUploadScreen() {
+        const input = document.getElementById("upload-files");
+        const zone = document.getElementById("drop-zone");
+        input.addEventListener("change", event => setPendingFiles(event.target.files));
+        ["dragenter", "dragover"].forEach(type => zone.addEventListener(type, event => { event.preventDefault(); zone.classList.add("is-dragging"); }));
+        ["dragleave", "drop"].forEach(type => zone.addEventListener(type, event => { event.preventDefault(); zone.classList.remove("is-dragging"); }));
+        zone.addEventListener("drop", event => setPendingFiles(event.dataTransfer.files));
+        document.getElementById("clear-upload").addEventListener("click", () => { pendingFiles = []; input.value = ""; renderPendingFiles(); setUploadStatus(""); });
+        document.getElementById("analyze-files").addEventListener("click", async () => {
+          if (!pendingFiles.length) return;
+          const button = document.getElementById("analyze-files");
+          const original = button.textContent;
+          try {
+            button.disabled = true;
+            button.textContent = "Analyzing reports…";
+            setUploadStatus("Reading your reports locally. This may take a moment for large files.");
+            const result = await parseUploadedFiles(pendingFiles);
+            activateDashboard(result.data);
+          } catch (error) {
+            console.error(error);
+            setUploadStatus(error.message || "The reports could not be analyzed.", true);
+            button.disabled = false;
+            button.textContent = original;
+          }
+        });
+      }
 
       function filterRecords() {
         const search = state.search.trim().toLocaleLowerCase();
@@ -655,26 +1141,24 @@
         }
       }
 
-      document.getElementById("start-date").value = state.start;
-      document.getElementById("end-date").value = state.end;
-      document.getElementById("start-date").addEventListener("change", event => { state.start = event.target.value || DATA.meta.periodStart; render(); });
-      document.getElementById("end-date").addEventListener("change", event => { state.end = event.target.value || DATA.meta.periodEnd; render(); });
-      document.getElementById("country-search").addEventListener("input", event => { state.search = event.target.value; render(); });
-      document.getElementById("country-limit").addEventListener("change", event => { state.limit = Number(event.target.value); render(); });
+      document.getElementById("start-date").addEventListener("change", event => { if (!DATA) return; state.start = event.target.value || DATA.meta.periodStart; render(); });
+      document.getElementById("end-date").addEventListener("change", event => { if (!DATA) return; state.end = event.target.value || DATA.meta.periodEnd; render(); });
+      document.getElementById("country-search").addEventListener("input", event => { if (!DATA) return; state.search = event.target.value; render(); });
+      document.getElementById("country-limit").addEventListener("change", event => { if (!DATA) return; state.limit = Number(event.target.value); render(); });
       document.getElementById("reset-filters").addEventListener("click", () => {
+        if (!DATA) return;
         state.start = DATA.meta.periodStart; state.end = DATA.meta.periodEnd; state.sources = new Set(SOURCES); state.search = ""; state.limit = 25; state.selectedCountry = null;
         document.getElementById("start-date").value = state.start; document.getElementById("end-date").value = state.end; document.getElementById("country-search").value = ""; document.getElementById("country-limit").value = "25";
         renderSourceToggles(); render();
       });
       document.getElementById("download-excel").addEventListener("click", downloadExcel);
+      document.getElementById("new-analysis").addEventListener("click", returnToUpload);
       document.getElementById("country-table-body").addEventListener("click", event => { const row = event.target.closest("tr[data-country]"); if (row) selectCountry(row.dataset.country); });
       document.getElementById("country-bars").addEventListener("click", event => { const row = event.target.closest("[data-country]"); if (row) selectCountry(row.dataset.country); });
 
-      renderHeader();
-      renderSourceToggles();
-      renderQuality();
-      render();
-      window.__revenueDashboard = { exportSheets, makeXlsx, getRecords: filterRecords };
+      initialiseUploadScreen();
+      renderPendingFiles();
+      window.__revenueDashboard = { exportSheets, makeXlsx, getRecords: () => DATA ? filterRecords() : [] };
     })();
   </script>
 </body>

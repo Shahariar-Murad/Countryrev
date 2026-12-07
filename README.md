@@ -9,4 +9,11 @@ Static dashboard ready for deployment with Netlify.
 3. Select the repository.
 4. Keep the publish directory as `.` (no build command is required), then deploy.
 
-The dashboard is fully static: `index.html` loads the included `data.js` file. Replace `data.js` when the underlying reporting data needs to be refreshed, then commit and push; Netlify will redeploy automatically.
+The dashboard starts empty. Upload your current reports directly in the page and click **Analyze reports**. It recognizes these exports by their columns, not their filenames:
+
+- Crypto country revenue report (`.csv` or `.xlsx`)
+- ZEN Settlement report (`.csv`)
+- PayProcc Transactions report (`.csv`)
+- BridgerPay Transactions report (`.csv`)
+
+Files are parsed locally in the visitor's browser and are not uploaded to Netlify. The dashboard data is cleared when the page is refreshed or when **Upload new reports** is selected.
