@@ -15,6 +15,7 @@ The dashboard starts empty. Upload one or more current reports and click **Analy
 - ZEN Settlement report (`.csv`)
 - PayProcc Transactions report (`.csv`)
 - BridgerPay Transactions report (`.csv`)
+- Payout Wallet disbursement report (`.csv` or `.xlsx`)
 
 Multiple files from the same source can also be combined. Duplicate provider records are checked before aggregation.
 
@@ -27,3 +28,13 @@ Multiple files from the same source can also be combined. Duplicate provider rec
 - PayProcc uses reported USD `Amount` for USD rows and `Applied Amount (USD)` for local-currency rows, with exchange-rate conversion only as a fallback.
 - Files are parsed locally in the visitor's browser and are not uploaded to Netlify.
 - Dashboard data is cleared when the page is refreshed or when **Upload new reports** is selected.
+
+### Payout treatment
+
+- Payout is **not revenue** and is never added to any revenue KPI, source total, country revenue total, or revenue chart.
+- Payout uses `Customer Country` for country attribution.
+- Payout uses `Disbursed Time` as the payout date because it represents when the cash outflow was disbursed.
+- Payout uses `Disbursement Amount` as the outflow amount.
+- Only rows with `Status = Disbursed` are counted as actual payout outflow.
+- Payout is shown separately in the KPI area and in the **Country payout ranking** table.
+- The existing revenue source filter controls only Crypto, ZEN, PayProcc, and BridgerPay; payout remains independently visible and follows the date and country-search filters.

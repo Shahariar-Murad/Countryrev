@@ -153,6 +153,7 @@
     .source-card-label { font-size: .82rem; font-weight: 740; color: #3b4960; }
     .source-card-value { margin: 5px 0 2px; font-size: 1.12rem; font-weight: 790; letter-spacing: -.025em; }
     .source-card-note { color: var(--muted); font-size: .75rem; }
+    .payout-callout { color: #8b2f45; }
 
     .chart-wrap { width: 100%; overflow-x: auto; }
     .chart-wrap svg { display: block; min-width: 590px; width: 100%; }
@@ -255,7 +256,7 @@
         <div class="upload-actions"><button id="clear-upload" class="button button-secondary" type="button" hidden>Clear selection</button><button id="analyze-files" class="button button-primary" type="button" disabled>Analyze reports</button></div>
         <p id="upload-status" class="upload-status" aria-live="polite"></p>
       </div>
-      <p class="upload-hint"><strong>Automatic report recognition:</strong> Crypto country revenue, ZEN Settlement, PayProcc Transactions, and BridgerPay Transactions. Upload one or more reports together. You can also drag or browse additional reports one by one; they will stay in the same queue until you click Analyze reports.</p>
+      <p class="upload-hint"><strong>Automatic report recognition:</strong> Crypto country revenue, ZEN Settlement, PayProcc Transactions, BridgerPay Transactions, and Payout Wallet disbursements. Upload one or more reports together. You can also drag or browse additional reports one by one; they will stay in the same queue until you click Analyze reports.</p>
     </section>
   </main>
 
@@ -263,8 +264,8 @@
     <header class="topbar">
       <div class="eyebrow">Revenue reporting</div>
       <h1>Global Revenue Intelligence</h1>
-      <p class="subtitle">A single country-level view of Crypto, ZEN, PayProcc, and BridgerPay revenue. Country codes from provider reports are standardized to full country names.</p>
-      <div class="top-meta"><span>Period: <strong id="header-period">—</strong></span><span>Currency: <strong>USD</strong></span><span>Source rows reconciled: <strong id="header-source-rows">—</strong></span></div>
+      <p class="subtitle">A single country-level view of Crypto, ZEN, PayProcc, and BridgerPay revenue. Country codes from provider reports are standardized to full country names. Payouts are shown separately as cash outflow.</p>
+      <div class="top-meta"><span>Period: <strong id="header-period">—</strong></span><span>Currency: <strong>USD</strong></span><span>Revenue source rows reconciled: <strong id="header-source-rows">—</strong></span><span>Payout rows loaded: <strong id="header-payout-rows">—</strong></span></div>
     </header>
 
     <section class="toolbar" aria-label="Dashboard filters">
@@ -312,6 +313,15 @@
       <div id="country-empty" class="empty" hidden>No results match the selected filters.</div>
     </section>
 
+    <section class="section card table-card">
+      <div class="card-head">
+        <div><h2>Country payout ranking</h2><p>Uses <strong>Disbursement Amount</strong> from the Payout Wallet report. This is cash outflow and is not included in revenue.</p></div>
+        <select id="payout-limit" aria-label="Payout table display limit"><option value="25">Top 25</option><option value="50">Top 50</option><option value="9999">All countries</option></select>
+      </div>
+      <div class="table-scroll"><table aria-label="Country payout ranking"><thead><tr><th>Rank</th><th>Country</th><th>Payout outflow</th><th>Share of payout</th><th>Disbursements</th></tr></thead><tbody id="payout-table-body"></tbody></table></div>
+      <div id="payout-empty" class="empty" hidden>No payout results match the selected filters.</div>
+    </section>
+
     <section class="section grid-2">
       <article class="card">
         <div class="card-head"><div><h2>Country spotlight</h2><p>Click a country in the ranking or chart to update this view.</p></div></div>
@@ -347,8 +357,9 @@
       "use strict";
       let DATA = null;
 
-      const COLORS = { Crypto: "#0f9e8d", ZEN: "#7765d6", PayProcc: "#e2a937", BridgerPay: "#2e72e8" };
+      const COLORS = { Crypto: "#0f9e8d", ZEN: "#7765d6", PayProcc: "#e2a937", BridgerPay: "#2e72e8", Payout: "#d85b73" };
       const SOURCES = ["Crypto", "ZEN", "PayProcc", "BridgerPay"];
+      const PAYOUT_SOURCE = "Payout";
       const state = {
         start: "",
         end: "",
@@ -519,6 +530,7 @@
         if (has("merchant_id", "stl_date", "transaction_type", "transaction_amount", "customer_country")) return "ZEN";
         if (has("payment_public_id", "transaction_date", "payer_country", "applied_amount", "payment_method")) return "PayProcc";
         if (has("processing_date", "pspName", "merchantOrderId", "amount", "status")) return "BridgerPay";
+        if (has("id", "customer_country", "disbursement_amount", "disbursed_time")) return "Payout";
         return null;
       }
 
@@ -583,6 +595,11 @@
           refundAmount: 0,
           zenCardRows: 0,
           zenCardAmount: 0,
+          payoutRows: 0,
+          payoutDuplicateIds: 0,
+          payoutRejectedRows: 0,
+          payoutAmount: 0,
+          unmappedCountryPayout: 0,
         };
       }
 
@@ -675,6 +692,49 @@
         }
       }
 
+      function ingestPayout(rows, context) {
+        for (const row of rows) {
+          const status = String(field(row, "status")).trim().toLocaleLowerCase();
+          if (status && status !== "disbursed") {
+            context.quality.payoutRejectedRows += 1;
+            continue;
+          }
+          const amount = numberValue(field(row, "disbursement_amount"));
+          const date = isoDate(field(row, "disbursed_time"));
+          const country = countryDetails(field(row, "customer_country"));
+          const payoutId = field(row, "id") || field(row, "transaction_id") || field(row, "op_id");
+          const fingerprint = String(payoutId || [date, country.country, amount].join("\u0001"));
+
+          if (!date || !Number.isFinite(amount)) {
+            context.quality.payoutRejectedRows += 1;
+            continue;
+          }
+          if (context.seenPayouts.has(fingerprint)) {
+            context.quality.payoutDuplicateIds += 1;
+            continue;
+          }
+          context.seenPayouts.add(fingerprint);
+
+          const payoutAmount = Math.abs(amount);
+          context.payoutRecords.push({
+            date,
+            ...country,
+            source: PAYOUT_SOURCE,
+            amount: round(payoutAmount),
+            events: 1,
+            payoutType: displayText(field(row, "type")) || "Payout",
+            paymentMethod: displayText(field(row, "payment_method")) || "Other",
+            planCategory: displayText(field(row, "plan_category")) || ""
+          });
+          context.quality.payoutRows += 1;
+          context.quality.payoutAmount += payoutAmount;
+          if (!country.countryMapped) {
+            context.quality.unmappedCountryRows += 1;
+            context.quality.unmappedCountryPayout += payoutAmount;
+          }
+        }
+      }
+
       function aggregateRecords(records) {
         const groups = new Map();
         for (const record of records) {
@@ -689,17 +749,23 @@
 
       function buildDashboardData(context) {
         const records = aggregateRecords(context.records);
-        const dates = records.map(record => record.date).filter(Boolean).sort();
-        if (!records.length || !dates.length) throw new Error("No qualifying revenue rows were found. Check that the selected reports are CSV/XLSX exports from the supported sources.");
+        const payoutRecords = context.payoutRecords.map(record => ({ ...record, amount: round(record.amount) }));
+        const revenueDates = records.map(record => record.date).filter(Boolean);
+        const payoutDates = payoutRecords.map(record => record.date).filter(Boolean);
+        const dates = [...revenueDates, ...payoutDates].sort();
+        if ((!records.length && !payoutRecords.length) || !dates.length) throw new Error("No qualifying revenue or payout rows were found. Check that the selected reports are CSV/XLSX exports from the supported sources.");
         const quality = context.quality;
         quality.unmappedCountryRevenue = round(quality.unmappedCountryRevenue);
         quality.refundAmount = round(quality.refundAmount);
         quality.zenCardAmount = round(quality.zenCardAmount);
         quality.payproccConversion = [...context.payproccConversion.values()].map(item => ({ ...item, revenue: round(item.revenue) }));
+        quality.payoutAmount = round(quality.payoutAmount);
         const totalRevenue = records.reduce((sum, record) => sum + record.revenue, 0);
+        const totalPayout = payoutRecords.reduce((sum, record) => sum + record.amount, 0);
         const countries = new Map();
         for (const record of records) countries.set(record.country, (countries.get(record.country) || 0) + record.revenue);
-        const topFive = [...countries.values()].sort((a, b) => b - a).slice(0, 5).reduce((sum, value) => sum + value, 0);
+        for (const record of payoutRecords) if (!countries.has(record.country)) countries.set(record.country, 0);
+        const topFive = [...countries.values()].filter(value => value > 0).sort((a, b) => b - a).slice(0, 5).reduce((sum, value) => sum + value, 0);
         const sourceSummary = SOURCES.map(source => {
           const sourceRecords = records.filter(record => record.source === source);
           const revenue = sourceRecords.reduce((sum, record) => sum + record.revenue, 0);
@@ -709,24 +775,32 @@
         }).sort((left, right) => right.revenue - left.revenue);
         return {
           records,
+          payoutRecords,
           meta: {
             title: "Global Revenue Intelligence",
             periodStart: dates[0],
             periodEnd: dates[dates.length - 1],
             currency: "USD",
-            revenueDefinition: "Gross customer revenue excluding customer refunds and before PSP fees or settlement deductions.",
-            dateDefinition: "Each source is shown on its report date. No cross-source time-zone conversion is applied.",
+            revenueDefinition: "Gross customer revenue excluding customer refunds and before PSP fees or settlement deductions. Payouts are not revenue and are reported separately as cash outflow using Disbursement Amount.",
+            dateDefinition: "Revenue uses each source's report date. Payout uses Disbursed Time because it represents the actual payout outflow date. No cross-source time-zone conversion is applied.",
             privacy: "Files are processed locally in the browser and are not uploaded to a server.",
-            metrics: { revenue: round(totalRevenue), events: records.reduce((sum, record) => sum + record.events, 0), countries: countries.size, sourceRows: SOURCES.reduce((sum, source) => sum + quality.rowCounts[source], 0), refundRows: quality.refundRows, refundAmount: quality.refundAmount, topFiveShare: totalRevenue ? round(topFive / totalRevenue * 100) : 0 },
+            metrics: { revenue: round(totalRevenue), payout: round(totalPayout), events: records.reduce((sum, record) => sum + record.events, 0), countries: countries.size, sourceRows: SOURCES.reduce((sum, source) => sum + quality.rowCounts[source], 0), payoutRows: quality.payoutRows, refundRows: quality.refundRows, refundAmount: quality.refundAmount, topFiveShare: totalRevenue ? round(topFive / totalRevenue * 100) : 0 },
             sourceSummary,
             quality,
-            logic: ["Crypto uses the reported daily country revenue and payment count.", "ZEN uses transaction amount only for non-refund, non-card transactions. Refund rows are excluded from revenue and payment-event totals. Card transactions are excluded from revenue based on the ZEN payment_channel field; non-card methods such as Apple Pay, Google Pay, BLIK, PayPal, and other payment channels are counted.", "PayProcc uses Amount for USD transactions and Applied Amount in USD for local-currency transactions. Amount divided by the source exchange rate is used only as a fallback.", "BridgerPay includes approved payments and uses the unique provider record ID for duplicate checks.", "Country codes are expanded to full country names. Rows without a usable country mapping remain visible for review."],
+            logic: [
+              "Crypto uses the reported daily country revenue and payment count.",
+              "ZEN uses transaction amount only for non-refund, non-card transactions. Refund rows are excluded from revenue and payment-event totals. Card transactions are excluded from revenue based on the ZEN payment_channel field; non-card methods such as Apple Pay, Google Pay, BLIK, PayPal, and other payment channels are counted.",
+              "PayProcc uses Amount for USD transactions and Applied Amount in USD for local-currency transactions. Amount divided by the source exchange rate is used only as a fallback.",
+              "BridgerPay includes approved payments and uses the unique provider record ID for duplicate checks.",
+              "Payout uses Customer Country, Disbursed Time, and Disbursement Amount. Payout is a cash outflow and is never added to revenue.",
+              "Country codes are expanded to full country names. Rows without a usable country mapping remain visible for review."
+            ],
           },
         };
       }
 
       async function parseUploadedFiles(files) {
-        const context = { records: [], quality: createQuality(), seen: Object.fromEntries(SOURCES.map(source => [source, new Set()])), seenRefunds: new Set(), payproccConversion: new Map() };
+        const context = { records: [], payoutRecords: [], quality: createQuality(), seen: Object.fromEntries(SOURCES.map(source => [source, new Set()])), seenRefunds: new Set(), seenPayouts: new Set(), payproccConversion: new Map() };
         const messages = [];
         for (const file of files) {
           const rows = await readTabularRows(file);
@@ -738,6 +812,12 @@
           if (source === "ZEN") ingestZen(objects, context);
           if (source === "PayProcc") ingestPayProcc(objects, context);
           if (source === "BridgerPay") ingestBridgerPay(objects, context);
+          if (source === "Payout") {
+            const beforePayout = context.quality.payoutRows;
+            ingestPayout(objects, context);
+            messages.push(`${file.name}: Payout report recognized, ${context.quality.payoutRows - beforePayout} qualifying disbursements loaded.`);
+            continue;
+          }
           messages.push(`${file.name}: ${source} report recognized, ${context.quality.rowCounts[source] - before} qualifying rows loaded.`);
         }
         return { data: buildDashboardData(context), messages };
@@ -904,6 +984,28 @@
         });
       }
 
+      function filterPayoutRecords() {
+        const search = state.search.trim().toLocaleLowerCase();
+        return (DATA.payoutRecords || []).filter(record => {
+          if (record.date < state.start || record.date > state.end) return false;
+          return !search || record.country.toLocaleLowerCase().includes(search);
+        });
+      }
+
+      function payoutSummary(records) {
+        const rows = new Map();
+        for (const item of records) {
+          if (!rows.has(item.country)) rows.set(item.country, { country: item.country, countryCode: item.countryCode, payout: 0, events: 0 });
+          const row = rows.get(item.country);
+          row.payout += item.amount;
+          row.events += item.events;
+        }
+        const total = [...rows.values()].reduce((sum, item) => sum + item.payout, 0);
+        return [...rows.values()]
+          .map(row => ({ ...row, payout: round(row.payout), share: total ? row.payout / total * 100 : 0 }))
+          .sort((a, b) => b.payout - a.payout || a.country.localeCompare(b.country));
+      }
+
       function sourceSummary(records) {
         const output = new Map(SOURCES.map(source => [source, { source, revenue: 0, events: 0 }]));
         for (const row of records) {
@@ -958,6 +1060,7 @@
       function renderHeader() {
         document.getElementById("header-period").textContent = labelDateRange(DATA.meta.periodStart, DATA.meta.periodEnd);
         document.getElementById("header-source-rows").textContent = count(DATA.meta.metrics.sourceRows);
+        document.getElementById("header-payout-rows").textContent = count(DATA.meta.metrics.payoutRows || 0);
         document.getElementById("revenue-definition").textContent = DATA.meta.revenueDefinition;
         document.getElementById("date-definition").textContent = DATA.meta.dateDefinition;
         const logic = DATA.meta.logic || [];
@@ -977,10 +1080,13 @@
         const revenue = records.reduce((sum, item) => sum + item.revenue, 0);
         const events = records.reduce((sum, item) => sum + item.events, 0);
         const leader = sources.slice().sort((a, b) => b.revenue - a.revenue)[0] || { source: "—", revenue: 0, share: 0 };
+        const payoutRecords = filterPayoutRecords();
+        const payout = payoutRecords.reduce((sum, item) => sum + item.amount, 0);
         const cards = [
           ["Total revenue", money(revenue), "Gross revenue; refunds excluded"],
+          ["Payout outflow", money(payout), "Disbursement Amount; not revenue"],
           ["Payment events", count(events), "Source-reported non-refund payment count"],
-          ["Countries", count(countries.length), "Full country names standardized"],
+          ["Countries", count(countries.length), "Countries with revenue in selected scope"],
           ["Largest source", leader.source, `${money(leader.revenue)} | ${pct(leader.share)}`],
         ];
         document.getElementById("kpis").innerHTML = cards.map(([label, value, note]) => `<article class="kpi"><div class="kpi-label">${escapeHtml(label)}</div><div class="kpi-value">${escapeHtml(value)}</div><div class="kpi-note">${escapeHtml(note)}</div></article>`).join("");
@@ -1065,6 +1171,15 @@
         target.innerHTML = countries.slice(0, state.limit).map((row, index) => `<tr data-country="${escapeHtml(row.country)}" class="${row.country === state.selectedCountry ? "selected" : ""}"><td class="rank">${index + 1}</td><td class="country-name">${escapeHtml(row.country)}</td><td>${money(row.revenue)}</td><td>${pct(row.share)}</td><td>${count(row.events)}</td>${SOURCES.map(source => `<td class="${row.sources[source] ? "" : "muted-cell"}">${row.sources[source] ? money(row.sources[source]) : "—"}</td>`).join("")}</tr>`).join("");
       }
 
+      function renderPayoutTable(payoutCountries) {
+        const target = document.getElementById("payout-table-body");
+        const empty = document.getElementById("payout-empty");
+        if (!payoutCountries.length) { target.innerHTML = ""; empty.hidden = false; return; }
+        empty.hidden = true;
+        const limit = Number(document.getElementById("payout-limit").value || 25);
+        target.innerHTML = payoutCountries.slice(0, limit).map((row, index) => `<tr><td class="rank">${index + 1}</td><td class="country-name">${escapeHtml(row.country)}</td><td>${money(row.payout)}</td><td>${pct(row.share)}</td><td>${count(row.events)}</td></tr>`).join("");
+      }
+
       function renderSpotlight(records, countries) {
         const target = document.getElementById("country-spotlight");
         if (!countries.length) { target.innerHTML = '<div class="empty">Select a country after applying a filter.</div>'; return; }
@@ -1085,18 +1200,26 @@
 
       function renderQuality() {
         const quality = DATA.meta.quality;
-        document.getElementById("quality-table-body").innerHTML = SOURCES.map(source => `<tr><td>${source}</td><td>${count(quality.rowCounts[source] || 0)}</td><td>${count(quality.duplicateSourceIds[source] || 0)}</td></tr>`).join("");
+        const revenueRows = SOURCES.map(source => `<tr><td>${source}</td><td>${count(quality.rowCounts[source] || 0)}</td><td>${count(quality.duplicateSourceIds[source] || 0)}</td></tr>`).join("");
+        const payoutRow = `<tr><td>Payout</td><td>${count(quality.payoutRows || 0)}</td><td>${count(quality.payoutDuplicateIds || 0)}</td></tr>`;
+        document.getElementById("quality-table-body").innerHTML = revenueRows + payoutRow;
         const conversions = (quality.payproccConversion || []).find(row => row.method === "Applied Amount (USD)");
         const conversionNote = conversions ? `PayProcc local-currency conversion: ${count(conversions.rows)} source records, ${money(conversions.revenue)} using Applied Amount (USD).` : "No PayProcc local-currency conversion records were loaded.";
         const refundNote = quality.refundRows ? `ZEN refunds excluded from revenue: ${count(quality.refundRows)} row${quality.refundRows === 1 ? "" : "s"}, ${money(quality.refundAmount)}.` : "No ZEN refund rows were loaded.";
         const cardNote = quality.zenCardRows ? `ZEN Card transactions excluded from revenue: ${count(quality.zenCardRows)} row${quality.zenCardRows === 1 ? "" : "s"}, ${money(quality.zenCardAmount)}.` : "No ZEN Card transactions were excluded.";
-        document.getElementById("quality-foot").textContent = `${conversionNote} ${refundNote} ${cardNote} ${count(quality.unmappedCountryRows)} rows total ${money(quality.unmappedCountryRevenue)} with no usable country mapping; they remain visible as Unmapped country.`;
+        const payoutNote = quality.payoutRows ? `Payout loaded: ${count(quality.payoutRows)} disbursements, ${money(quality.payoutAmount)} cash outflow. ${count(quality.payoutRejectedRows || 0)} payout rows rejected.` : "No payout disbursements were loaded.";
+        const unmappedRevenue = quality.unmappedCountryRevenue || 0;
+        const unmappedPayout = quality.unmappedCountryPayout || 0;
+        const unmappedNote = `${count(quality.unmappedCountryRows)} rows total without a usable country mapping; revenue value ${money(unmappedRevenue)} and payout outflow ${money(unmappedPayout)}.`;
+        document.getElementById("quality-foot").textContent = `${conversionNote} ${refundNote} ${cardNote} ${payoutNote} ${unmappedNote}`;
       }
 
       function render() {
         if (state.start > state.end) [state.start, state.end] = [state.end, state.start];
         const records = filterRecords();
+        const payoutRecords = filterPayoutRecords();
         const countries = countrySummary(records);
+        const payoutCountries = payoutSummary(payoutRecords);
         const sources = sourceSummary(records);
         const daily = dailySummary(records);
         if (!state.selectedCountry || !countries.some(row => row.country === state.selectedCountry)) state.selectedCountry = countries[0]?.country || null;
@@ -1107,6 +1230,7 @@
         renderDailyChart(daily);
         renderCountryBars(countries);
         renderCountryTable(countries);
+        renderPayoutTable(payoutCountries);
         renderSpotlight(records, countries);
         renderMethodTable(records);
       }
@@ -1191,6 +1315,8 @@
 
       function exportSheets(records) {
         const countries = countrySummary(records);
+        const payoutRecords = filterPayoutRecords();
+        const payoutCountries = payoutSummary(payoutRecords);
         const daily = dailySummary(records);
         const sources = sourceSummary(records);
         const channels = channelSummary(records);
@@ -1201,11 +1327,14 @@
         const dailyRows = daily.map(row => [row.date, c(row.total), ...SOURCES.map(source => c(row.sources[source] || 0))]);
         const sourceRows = sources.map(row => [row.source, c(row.revenue), percent(row.share), n(row.events)]);
         const channelRows = channels.map(row => [row.source, row.channel, row.detail, c(row.revenue), n(row.events)]);
+        const payoutRows = payoutCountries.map((row, index) => [n(index + 1), row.country, c(row.payout), percent(row.share), n(row.events)]);
         const q = DATA.meta.quality;
         const qualityRows = SOURCES.map(source => [source, n(q.rowCounts[source] || 0), n(q.duplicateSourceIds[source] || 0), n(q.rejectedRows[source] || 0)]);
         qualityRows.push(["ZEN refund rows excluded", n(q.refundRows), "", c(q.refundAmount)]);
         qualityRows.push(["ZEN Card rows excluded", n(q.zenCardRows), "", c(q.zenCardAmount)]);
-        qualityRows.push(["Unmapped country rows", n(q.unmappedCountryRows), "", c(q.unmappedCountryRevenue)]);
+        qualityRows.push(["Payout rows loaded", n(q.payoutRows), n(q.payoutDuplicateIds), c(q.payoutAmount)]);
+        qualityRows.push(["Payout rows rejected", n(q.payoutRejectedRows), "", ""]);
+        qualityRows.push(["Unmapped country rows", n(q.unmappedCountryRows), "", c((q.unmappedCountryRevenue || 0) + (q.unmappedCountryPayout || 0))]);
         (q.payproccConversion || []).forEach(row => qualityRows.push([`PayProcc: ${row.method}`, n(row.rows), "", c(row.revenue)]));
         const scope = `Filter scope: ${labelDateRange(state.start, state.end)} | ${[...state.sources].join(", ") || "No sources"}${state.search ? ` | Country search: ${state.search}` : ""}`;
         return [
@@ -1213,7 +1342,8 @@
           { name: "Daily Revenue", headers: ["Date", "Total revenue (USD)", ...SOURCES], rows: dailyRows, widths: [16, 22, 18, 18, 18, 18] },
           { name: "Source Revenue", headers: ["Source", "Revenue (USD)", "Revenue share", "Payment events"], rows: sourceRows, widths: [18, 20, 16, 18] },
           { name: "Payment Channels", headers: ["Source", "Channel", "PSP or payment method", "Revenue (USD)", "Payment events"], rows: channelRows, widths: [16, 25, 30, 20, 18] },
-          { name: "Data Quality", headers: ["Check", "Count", "Duplicate provider IDs", "Revenue (USD)"], rows: qualityRows, widths: [36, 20, 24, 20] },
+          { name: "Country Payout", headers: ["Rank", "Country", "Payout outflow (USD)", "Payout share", "Disbursements"], rows: payoutRows, widths: [9, 30, 22, 16, 18] },
+          { name: "Data Quality", headers: ["Check", "Count", "Duplicate provider IDs", "Revenue / Payout (USD)"], rows: qualityRows, widths: [36, 20, 24, 24] },
           { name: "Methodology", headers: ["Item", "Detail"], rows: [["Export scope", scope], ["Revenue basis", DATA.meta.revenueDefinition], ["Date basis", DATA.meta.dateDefinition], ...DATA.meta.logic.map((line, index) => [`Calculation rule ${index + 1}`, line])], widths: [24, 110] },
         ];
       }
@@ -1242,10 +1372,11 @@
       document.getElementById("end-date").addEventListener("change", event => { if (!DATA) return; state.end = event.target.value || DATA.meta.periodEnd; render(); });
       document.getElementById("country-search").addEventListener("input", event => { if (!DATA) return; state.search = event.target.value; render(); });
       document.getElementById("country-limit").addEventListener("change", event => { if (!DATA) return; state.limit = Number(event.target.value); render(); });
+      document.getElementById("payout-limit").addEventListener("change", event => { if (!DATA) return; renderPayoutTable(payoutSummary(filterPayoutRecords())); });
       document.getElementById("reset-filters").addEventListener("click", () => {
         if (!DATA) return;
         state.start = DATA.meta.periodStart; state.end = DATA.meta.periodEnd; state.sources = new Set(SOURCES); state.search = ""; state.limit = 25; state.selectedCountry = null;
-        document.getElementById("start-date").value = state.start; document.getElementById("end-date").value = state.end; document.getElementById("country-search").value = ""; document.getElementById("country-limit").value = "25";
+        document.getElementById("start-date").value = state.start; document.getElementById("end-date").value = state.end; document.getElementById("country-search").value = ""; document.getElementById("country-limit").value = "25"; document.getElementById("payout-limit").value = "25";
         renderSourceToggles(); render();
       });
       document.getElementById("download-excel").addEventListener("click", downloadExcel);
