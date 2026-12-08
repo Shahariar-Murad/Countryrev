@@ -247,15 +247,15 @@
       <h1 id="upload-title">Welcome to Revenue Analytics</h1>
       <p class="upload-intro">Upload your source reports to generate a country-level revenue analysis. Nothing is preloaded, and your files are processed only in this browser.</p>
       <div class="upload-card">
-        <label id="drop-zone" class="drop-zone" for="upload-files">
+        <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Upload revenue reports">
           <input id="upload-files" type="file" accept=".csv,.xlsx" multiple>
-          <span class="drop-zone-content"><span class="drop-zone-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2"/></svg></span><strong>Upload revenue reports</strong><span>Drag and drop CSV or XLSX files here, or choose files from your computer.</span><span class="button button-secondary" role="button">Browse files</span></span>
-        </label>
+          <span class="drop-zone-content"><span class="drop-zone-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2"/></svg></span><strong>Upload revenue reports</strong><span>Add one or more CSV or XLSX files. You can select files together or add more files before analyzing.</span><button id="browse-files" class="button button-secondary" type="button">Browse files</button></span>
+        </div>
         <div id="upload-file-list" class="upload-file-list" aria-live="polite"></div>
         <div class="upload-actions"><button id="clear-upload" class="button button-secondary" type="button" hidden>Clear selection</button><button id="analyze-files" class="button button-primary" type="button" disabled>Analyze reports</button></div>
         <p id="upload-status" class="upload-status" aria-live="polite"></p>
       </div>
-      <p class="upload-hint"><strong>Automatic report recognition:</strong> Crypto country revenue, ZEN Settlement, PayProcc Transactions, and BridgerPay Transactions. Upload one or more reports together.</p>
+      <p class="upload-hint"><strong>Automatic report recognition:</strong> Crypto country revenue, ZEN Settlement, PayProcc Transactions, and BridgerPay Transactions. Upload one or more reports together. You can also drag or browse additional reports one by one; they will stay in the same queue until you click Analyze reports.</p>
     </section>
   </main>
 
@@ -282,7 +282,7 @@
 
     <section class="section grid-2">
       <article class="card">
-        <div class="card-head"><div><h2>Revenue by source</h2><p>Net customer revenue after refunds, before PSP fees.</p></div></div>
+        <div class="card-head"><div><h2>Revenue by source</h2><p>Gross customer revenue, excluding customer refunds and before PSP fees.</p></div></div>
         <div id="source-cards" class="source-cards"></div>
       </article>
       <article class="card">
@@ -330,7 +330,7 @@
         <p id="quality-foot" class="quality-foot"></p>
       </article>
       <article class="card">
-        <div class="card-head"><div><h2>Revenue definition and treatment</h2><p>The dashboard reports collections consistently across providers.</p></div></div>
+        <div class="card-head"><div><h2>Revenue definition and treatment</h2><p>The dashboard reports gross customer revenue consistently across providers.</p></div></div>
         <div class="logic"><p class="definition"><strong>Revenue basis</strong><br><span id="revenue-definition"></span></p><p class="definition"><strong>Date basis</strong><br><span id="date-definition"></span></p></div>
       </article>
     </section>
@@ -581,6 +581,8 @@
           payproccConversion: [],
           refundRows: 0,
           refundAmount: 0,
+          zenCardRows: 0,
+          zenCardAmount: 0,
         };
       }
 
@@ -594,7 +596,6 @@
         record.revenue = round(record.revenue);
         quality.rowCounts[source] += 1;
         if (!record.countryMapped) { quality.unmappedCountryRows += 1; quality.unmappedCountryRevenue += Math.abs(record.revenue); }
-        if (record.isRefund) { quality.refundRows += record.events; quality.refundAmount += Math.abs(record.revenue); }
         if (source === "PayProcc") {
           const entry = context.payproccConversion.get(record.conversionMethod) || { method: record.conversionMethod, rows: 0, revenue: 0 };
           entry.rows += 1; entry.revenue += record.revenue; context.payproccConversion.set(record.conversionMethod, entry);
@@ -617,12 +618,33 @@
           const type = String(field(row, "transaction_type")).trim().toLocaleLowerCase();
           if (type && !type.includes("purchase") && !type.includes("refund")) { context.quality.rejectedRows.ZEN += 1; continue; }
           const isRefund = type.includes("refund");
-          const country = countryDetails(field(row, "customer_country"));
           const amount = numberValue(field(row, "transaction_amount"));
+          const transactionId = field(row, "transaction_id") || field(row, "merchant_transaction_id");
           const date = isoDate(field(row, "stl_date")) || isoDate(field(row, "accepted_at")) || isoDate(field(row, "created_at"));
+          const country = countryDetails(field(row, "customer_country"));
+
+          // Refunds are excluded from all revenue/event/channel calculations.
+          // Keep only a deduplicated reconciliation count and amount.
+          if (isRefund) {
+            const refundFingerprint = String(transactionId || [date, country.country, amount].join("\u0001"));
+            if (context.seenRefunds.has(refundFingerprint)) continue;
+            context.seenRefunds.add(refundFingerprint);
+            context.quality.refundRows += 1;
+            if (Number.isFinite(amount)) context.quality.refundAmount += Math.abs(amount);
+            continue;
+          }
+
+          // ZEN payment channel comes strictly from payment_channel.
+          // Card transactions are NOT counted as revenue. Non-card methods
+          // such as Apple Pay, Google Pay, BLIK, PayPal, etc. are counted.
           const channel = channelName(field(row, "payment_channel"), "Card");
           const detail = displayText(field(row, "payment_method")) || "Card";
-          addRecord(context, { date, ...country, source: "ZEN", channel, detail, isRefund, sourceCurrency: String(field(row, "transaction_currency") || "USD").toUpperCase(), conversionMethod: "Reported USD", revenue: isRefund ? -Math.abs(amount) : Math.abs(amount), events: 1 }, field(row, "transaction_id") || field(row, "merchant_transaction_id"));
+          if (channel === "Card") {
+            context.quality.zenCardRows += 1;
+            if (Number.isFinite(amount)) context.quality.zenCardAmount += Math.abs(amount);
+            continue;
+          }
+          addRecord(context, { date, ...country, source: "ZEN", channel, detail, isRefund: false, sourceCurrency: String(field(row, "transaction_currency") || "USD").toUpperCase(), conversionMethod: "Reported USD", revenue: Math.abs(amount), events: 1 }, transactionId);
         }
       }
 
@@ -672,6 +694,7 @@
         const quality = context.quality;
         quality.unmappedCountryRevenue = round(quality.unmappedCountryRevenue);
         quality.refundAmount = round(quality.refundAmount);
+        quality.zenCardAmount = round(quality.zenCardAmount);
         quality.payproccConversion = [...context.payproccConversion.values()].map(item => ({ ...item, revenue: round(item.revenue) }));
         const totalRevenue = records.reduce((sum, record) => sum + record.revenue, 0);
         const countries = new Map();
@@ -680,7 +703,9 @@
         const sourceSummary = SOURCES.map(source => {
           const sourceRecords = records.filter(record => record.source === source);
           const revenue = sourceRecords.reduce((sum, record) => sum + record.revenue, 0);
-          return { source, revenue: round(revenue), events: sourceRecords.reduce((sum, record) => sum + record.events, 0), refunds: sourceRecords.filter(record => record.isRefund).reduce((sum, record) => sum + record.events, 0), refundAmount: round(sourceRecords.filter(record => record.isRefund).reduce((sum, record) => sum + Math.abs(record.revenue), 0)), share: totalRevenue ? round(revenue / totalRevenue * 100) : 0 };
+          const refunds = source === "ZEN" ? quality.refundRows : 0;
+          const refundAmount = source === "ZEN" ? quality.refundAmount : 0;
+          return { source, revenue: round(revenue), events: sourceRecords.reduce((sum, record) => sum + record.events, 0), refunds, refundAmount: round(refundAmount), share: totalRevenue ? round(revenue / totalRevenue * 100) : 0 };
         }).sort((left, right) => right.revenue - left.revenue);
         return {
           records,
@@ -689,19 +714,19 @@
             periodStart: dates[0],
             periodEnd: dates[dates.length - 1],
             currency: "USD",
-            revenueDefinition: "Gross customer revenue after customer refunds and before PSP fees or settlement deductions.",
+            revenueDefinition: "Gross customer revenue excluding customer refunds and before PSP fees or settlement deductions.",
             dateDefinition: "Each source is shown on its report date. No cross-source time-zone conversion is applied.",
             privacy: "Files are processed locally in the browser and are not uploaded to a server.",
             metrics: { revenue: round(totalRevenue), events: records.reduce((sum, record) => sum + record.events, 0), countries: countries.size, sourceRows: SOURCES.reduce((sum, source) => sum + quality.rowCounts[source], 0), refundRows: quality.refundRows, refundAmount: quality.refundAmount, topFiveShare: totalRevenue ? round(topFive / totalRevenue * 100) : 0 },
             sourceSummary,
             quality,
-            logic: ["Crypto uses the reported daily country revenue and payment count.", "ZEN uses transaction amount. Refunds are deducted from revenue.", "PayProcc uses Amount for USD transactions and Applied Amount in USD for local-currency transactions. Amount divided by the source exchange rate is used only as a fallback.", "BridgerPay includes approved payments and uses the unique provider record ID for duplicate checks.", "Country codes are expanded to full country names. Rows without a usable country mapping remain visible for review."],
+            logic: ["Crypto uses the reported daily country revenue and payment count.", "ZEN uses transaction amount only for non-refund, non-card transactions. Refund rows are excluded from revenue and payment-event totals. Card transactions are excluded from revenue based on the ZEN payment_channel field; non-card methods such as Apple Pay, Google Pay, BLIK, PayPal, and other payment channels are counted.", "PayProcc uses Amount for USD transactions and Applied Amount in USD for local-currency transactions. Amount divided by the source exchange rate is used only as a fallback.", "BridgerPay includes approved payments and uses the unique provider record ID for duplicate checks.", "Country codes are expanded to full country names. Rows without a usable country mapping remain visible for review."],
           },
         };
       }
 
       async function parseUploadedFiles(files) {
-        const context = { records: [], quality: createQuality(), seen: Object.fromEntries(SOURCES.map(source => [source, new Set()])), payproccConversion: new Map() };
+        const context = { records: [], quality: createQuality(), seen: Object.fromEntries(SOURCES.map(source => [source, new Set()])), seenRefunds: new Set(), payproccConversion: new Map() };
         const messages = [];
         for (const file of files) {
           const rows = await readTabularRows(file);
@@ -732,10 +757,39 @@
       }
 
       function setPendingFiles(files) {
-        pendingFiles = [...files].filter(file => /\.(csv|xlsx)$/i.test(file.name));
-        const unsupported = [...files].length - pendingFiles.length;
+        const incoming = Array.from(files || []);
+        if (!incoming.length) return;
+
+        const supported = incoming.filter(file => /\.(csv|xlsx)$/i.test(file.name));
+        const unsupported = incoming.length - supported.length;
+
+        // IMPORTANT: append to the existing queue. Never replace pendingFiles.
+        // A user can drag Crypto, then ZEN, then PayProcc, then BridgerPay,
+        // and all files remain queued for the same Analyze action.
+        const existing = new Map();
+        for (const file of pendingFiles) {
+          existing.set(`${file.name}\u0001${file.size}\u0001${file.lastModified}`, file);
+        }
+        for (const file of supported) {
+          existing.set(`${file.name}\u0001${file.size}\u0001${file.lastModified}`, file);
+        }
+        pendingFiles = Array.from(existing.values());
+
+        // Clearing the input after every addition lets the user select/drag
+        // the same file again later and still receive a change event.
+        const input = document.getElementById("upload-files");
+        if (input) input.value = "";
+
         renderPendingFiles();
-        setUploadStatus(unsupported ? `${unsupported} unsupported file${unsupported === 1 ? " was" : "s were"} ignored. Upload CSV or XLSX reports.` : pendingFiles.length ? `${pendingFiles.length} report${pendingFiles.length === 1 ? " is" : "s are"} ready to analyze.` : "", unsupported > 0 && !pendingFiles.length);
+        const status = pendingFiles.length
+          ? `${pendingFiles.length} report${pendingFiles.length === 1 ? " is" : "s are"} ready to analyze together.`
+          : "";
+        setUploadStatus(
+          unsupported
+            ? `${unsupported} unsupported file${unsupported === 1 ? " was" : "s were"} ignored. Upload CSV or XLSX reports. ${status}`.trim()
+            : status,
+          unsupported > 0 && !pendingFiles.length
+        );
       }
 
       function activateDashboard(data) {
@@ -773,11 +827,56 @@
       function initialiseUploadScreen() {
         const input = document.getElementById("upload-files");
         const zone = document.getElementById("drop-zone");
-        input.addEventListener("change", event => setPendingFiles(event.target.files));
-        ["dragenter", "dragover"].forEach(type => zone.addEventListener(type, event => { event.preventDefault(); zone.classList.add("is-dragging"); }));
-        ["dragleave", "drop"].forEach(type => zone.addEventListener(type, event => { event.preventDefault(); zone.classList.remove("is-dragging"); }));
-        zone.addEventListener("drop", event => setPendingFiles(event.dataTransfer.files));
-        document.getElementById("clear-upload").addEventListener("click", () => { pendingFiles = []; input.value = ""; renderPendingFiles(); setUploadStatus(""); });
+        const browse = document.getElementById("browse-files");
+
+        // File picker: append the selected files to the existing queue.
+        input.addEventListener("change", event => {
+          setPendingFiles(event.target.files);
+        });
+
+        browse.addEventListener("click", event => {
+          event.preventDefault();
+          event.stopPropagation();
+          input.click();
+        });
+
+        // Keyboard accessibility for the upload area.
+        zone.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            input.click();
+          }
+        });
+
+        ["dragenter", "dragover"].forEach(type => {
+          zone.addEventListener(type, event => {
+            event.preventDefault();
+            event.stopPropagation();
+            zone.classList.add("is-dragging");
+          });
+        });
+
+        ["dragleave", "drop"].forEach(type => {
+          zone.addEventListener(type, event => {
+            event.preventDefault();
+            event.stopPropagation();
+            zone.classList.remove("is-dragging");
+          });
+        });
+
+        // Drop handler explicitly appends to pendingFiles. It does not touch
+        // the file input's FileList, so a second drag cannot replace the queue.
+        zone.addEventListener("drop", event => {
+          setPendingFiles(event.dataTransfer && event.dataTransfer.files);
+        });
+
+        document.getElementById("clear-upload").addEventListener("click", () => {
+          pendingFiles = [];
+          input.value = "";
+          renderPendingFiles();
+          setUploadStatus("");
+        });
+
         document.getElementById("analyze-files").addEventListener("click", async () => {
           if (!pendingFiles.length) return;
           const button = document.getElementById("analyze-files");
@@ -785,7 +884,7 @@
           try {
             button.disabled = true;
             button.textContent = "Analyzing reports…";
-            setUploadStatus("Reading your reports locally. This may take a moment for large files.");
+            setUploadStatus(`Reading ${pendingFiles.length} report${pendingFiles.length === 1 ? "" : "s"} locally. This may take a moment for large files.`);
             const result = await parseUploadedFiles(pendingFiles);
             activateDashboard(result.data);
           } catch (error) {
@@ -878,14 +977,11 @@
         const revenue = records.reduce((sum, item) => sum + item.revenue, 0);
         const events = records.reduce((sum, item) => sum + item.events, 0);
         const leader = sources.slice().sort((a, b) => b.revenue - a.revenue)[0] || { source: "—", revenue: 0, share: 0 };
-        const refunds = records.filter(item => item.isRefund).reduce((sum, item) => sum + Math.abs(item.revenue), 0);
-        const refundEvents = records.filter(item => item.isRefund).reduce((sum, item) => sum + item.events, 0);
         const cards = [
-          ["Total revenue", money(revenue), "After refunds; before PSP fees"],
-          ["Payment events", count(events), "Source-reported payment count"],
+          ["Total revenue", money(revenue), "Gross revenue; refunds excluded"],
+          ["Payment events", count(events), "Source-reported non-refund payment count"],
           ["Countries", count(countries.length), "Full country names standardized"],
           ["Largest source", leader.source, `${money(leader.revenue)} | ${pct(leader.share)}`],
-          ["Customer refunds", money(refunds), `${count(refundEvents)} refund event${refundEvents === 1 ? "" : "s"}`],
         ];
         document.getElementById("kpis").innerHTML = cards.map(([label, value, note]) => `<article class="kpi"><div class="kpi-label">${escapeHtml(label)}</div><div class="kpi-value">${escapeHtml(value)}</div><div class="kpi-note">${escapeHtml(note)}</div></article>`).join("");
       }
@@ -913,9 +1009,6 @@
         const localUsd = localPayprocc.reduce((sum, item) => sum + item.revenue, 0);
         const localEvents = localPayprocc.reduce((sum, item) => sum + item.events, 0);
         if (localEvents) insights.push(`PayProcc local-currency sales contribute ${money(localUsd)} across ${count(localEvents)} events, converted using the provider’s Applied Amount in USD.`);
-        const refundRevenue = records.filter(item => item.isRefund).reduce((sum, item) => sum + Math.abs(item.revenue), 0);
-        const refundEvents = records.filter(item => item.isRefund).reduce((sum, item) => sum + item.events, 0);
-        if (refundEvents) insights.push(`ZEN refunds reduce selected revenue by ${money(refundRevenue)} across ${count(refundEvents)} events.`);
         document.getElementById("analysis-list").innerHTML = insights.length ? insights.map(text => `<li>${escapeHtml(text)}</li>`).join("") : "<li>No data matches the selected filter scope.</li>";
       }
 
@@ -995,7 +1088,9 @@
         document.getElementById("quality-table-body").innerHTML = SOURCES.map(source => `<tr><td>${source}</td><td>${count(quality.rowCounts[source] || 0)}</td><td>${count(quality.duplicateSourceIds[source] || 0)}</td></tr>`).join("");
         const conversions = (quality.payproccConversion || []).find(row => row.method === "Applied Amount (USD)");
         const conversionNote = conversions ? `PayProcc local-currency conversion: ${count(conversions.rows)} source records, ${money(conversions.revenue)} using Applied Amount (USD).` : "No PayProcc local-currency conversion records were loaded.";
-        document.getElementById("quality-foot").textContent = `${conversionNote} ${count(quality.unmappedCountryRows)} rows total ${money(quality.unmappedCountryRevenue)} with no usable country mapping; they remain visible as Unmapped country.`;
+        const refundNote = quality.refundRows ? `ZEN refunds excluded from revenue: ${count(quality.refundRows)} row${quality.refundRows === 1 ? "" : "s"}, ${money(quality.refundAmount)}.` : "No ZEN refund rows were loaded.";
+        const cardNote = quality.zenCardRows ? `ZEN Card transactions excluded from revenue: ${count(quality.zenCardRows)} row${quality.zenCardRows === 1 ? "" : "s"}, ${money(quality.zenCardAmount)}.` : "No ZEN Card transactions were excluded.";
+        document.getElementById("quality-foot").textContent = `${conversionNote} ${refundNote} ${cardNote} ${count(quality.unmappedCountryRows)} rows total ${money(quality.unmappedCountryRevenue)} with no usable country mapping; they remain visible as Unmapped country.`;
       }
 
       function render() {
@@ -1108,6 +1203,8 @@
         const channelRows = channels.map(row => [row.source, row.channel, row.detail, c(row.revenue), n(row.events)]);
         const q = DATA.meta.quality;
         const qualityRows = SOURCES.map(source => [source, n(q.rowCounts[source] || 0), n(q.duplicateSourceIds[source] || 0), n(q.rejectedRows[source] || 0)]);
+        qualityRows.push(["ZEN refund rows excluded", n(q.refundRows), "", c(q.refundAmount)]);
+        qualityRows.push(["ZEN Card rows excluded", n(q.zenCardRows), "", c(q.zenCardAmount)]);
         qualityRows.push(["Unmapped country rows", n(q.unmappedCountryRows), "", c(q.unmappedCountryRevenue)]);
         (q.payproccConversion || []).forEach(row => qualityRows.push([`PayProcc: ${row.method}`, n(row.rows), "", c(row.revenue)]));
         const scope = `Filter scope: ${labelDateRange(state.start, state.end)} | ${[...state.sources].join(", ") || "No sources"}${state.search ? ` | Country search: ${state.search}` : ""}`;
